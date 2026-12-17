@@ -8,6 +8,7 @@ export interface UserPrefs {
   inputId: string
   outputId: string
   cueEnabled: boolean
+  cueVolume: number
   volumes: Record<string, number>
 }
 
@@ -21,6 +22,7 @@ const DEFAULTS: UserPrefs = {
   inputId: '',
   outputId: '',
   cueEnabled: true,
+  cueVolume: 1,
   volumes: {},
 }
 
@@ -40,6 +42,7 @@ export function loadPrefs(): UserPrefs {
       inputId: typeof parsed.inputId === 'string' ? parsed.inputId : '',
       outputId: typeof parsed.outputId === 'string' ? parsed.outputId : '',
       cueEnabled: typeof parsed.cueEnabled === 'boolean' ? parsed.cueEnabled : true,
+      cueVolume: typeof parsed.cueVolume === 'number' ? parsed.cueVolume : 1,
       volumes: parsed.volumes && typeof parsed.volumes === 'object' ? parsed.volumes : {},
     }
   } catch {

@@ -1,6 +1,6 @@
 import workletUrl from './levelWorklet.js?url'
 
-export type Cue = 'join' | 'leave' | 'mute' | 'deafen'
+export type Cue = 'join' | 'leave' | 'mute' | 'unmute' | 'deafen' | 'undeafen' | 'chat'
 
 export interface Meter {
   node: AudioWorkletNode
@@ -20,6 +20,7 @@ export class AudioEngine {
   private sinks = new Map<string, Sink>()
   private deafened = false
   cueEnabled = true
+  cueVolume = 1
 
   private constructor(ctx: AudioContext) {
     this.ctx = ctx
@@ -121,29 +122,69 @@ export class AudioEngine {
     meter.node.parameters.get('threshold')!.value = Math.max(0.0001, threshold)
   }
 
-  /** 播放状态提示音，让切到全屏游戏的玩家感知成员与开关变化。 */
+  /** 播放状态提示音：使用三角波双音旋律，保证在游戏音频背景下清晰可辨。 */
   cue(kind: Cue): void {
     if (!this.cueEnabled || this.ctx.state === 'closed') return
-    const notes: Record<Cue, [number, number][]> = {
-      join: [[660, 0]],
-      leave: [[440, 0]],
-      mute: [[330, 0]],
+    if (this.ctx.state === 'suspended') void this.ctx.resume()
+
+    interface Tone {
+      freq: number
+      offset: number
+      dur: number
+      gain: number
+      wave: OscillatorType
+    }
+    const notes: Record<Cue, Tone[]> = {
+      join: [
+        { freq: 587.33, offset: 0, dur: 0.16, gain: 0.45, wave: 'triangle' },
+        { freq: 880, offset: 0.09, dur: 0.24, gain: 0.52, wave: 'triangle' },
+        { freq: 1760, offset: 0.09, dur: 0.2, gain: 0.16, wave: 'sine' },
+      ],
+      leave: [
+        { freq: 523.25, offset: 0, dur: 0.16, gain: 0.45, wave: 'triangle' },
+        { freq: 349.23, offset: 0.1, dur: 0.24, gain: 0.48, wave: 'triangle' },
+      ],
+      mute: [
+        { freq: 440, offset: 0, dur: 0.12, gain: 0.42, wave: 'triangle' },
+        { freq: 311.13, offset: 0.075, dur: 0.18, gain: 0.46, wave: 'triangle' },
+      ],
+      unmute: [
+        { freq: 349.23, offset: 0, dur: 0.12, gain: 0.42, wave: 'triangle' },
+        { freq: 523.25, offset: 0.075, dur: 0.18, gain: 0.48, wave: 'triangle' },
+      ],
       deafen: [
-        [330, 0],
-        [220, 0.09],
+        { freq: 392, offset: 0, dur: 0.14, gain: 0.45, wave: 'triangle' },
+        { freq: 246.94, offset: 0.09, dur: 0.22, gain: 0.5, wave: 'triangle' },
+      ],
+      undeafen: [
+        { freq: 293.66, offset: 0, dur: 0.14, gain: 0.45, wave: 'triangle' },
+        { freq: 493.88, offset: 0.09, dur: 0.22, gain: 0.5, wave: 'triangle' },
+      ],
+      chat: [
+        { freq: 987.77, offset: 0, dur: 0.11, gain: 0.3, wave: 'triangle' },
+        { freq: 1318.51, offset: 0.065, dur: 0.16, gain: 0.34, wave: 'sine' },
       ],
     }
+
+    const filter = this.ctx.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 3600
+    filter.connect(this.ctx.destination)
+
+    const scale = Math.max(0.1, Math.min(2, this.cueVolume))
     const t0 = this.ctx.currentTime
-    for (const [freq, offset] of notes[kind]) {
+    for (const n of notes[kind]) {
       const osc = this.ctx.createOscillator()
       const gain = this.ctx.createGain()
-      osc.frequency.value = freq
-      gain.gain.setValueAtTime(0.0001, t0 + offset)
-      gain.gain.exponentialRampToValueAtTime(0.14, t0 + offset + 0.01)
-      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + offset + 0.12)
-      osc.connect(gain).connect(this.ctx.destination)
-      osc.start(t0 + offset)
-      osc.stop(t0 + offset + 0.13)
+      osc.type = n.wave
+      osc.frequency.value = n.freq
+      const peak = Math.min(0.85, n.gain * scale)
+      gain.gain.setValueAtTime(0.0001, t0 + n.offset)
+      gain.gain.linearRampToValueAtTime(peak, t0 + n.offset + 0.012)
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + n.offset + n.dur)
+      osc.connect(gain).connect(filter)
+      osc.start(t0 + n.offset)
+      osc.stop(t0 + n.offset + n.dur + 0.02)
     }
   }
 

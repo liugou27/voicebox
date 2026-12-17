@@ -25,7 +25,7 @@ export default defineConfig({
       env: {
         VOICEBOX_TLS: 'off',
         VOICEBOX_LISTEN: '127.0.0.1:18099',
-        VOICEBOX_UDP_PORT: '18443',
+        VOICEBOX_UDP_PORT: '18499',
       },
     },
     {

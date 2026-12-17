@@ -134,3 +134,25 @@ func TestWSHeartbeatPing(t *testing.T) {
 		t.Fatal("no heartbeat ping received")
 	}
 }
+
+func TestWSKickFlushesKickedMessageBeforeClose(t *testing.T) {
+	url := startWS(t, wsLimits())
+	host := dial(t, url)
+	sendWS(t, host, map[string]any{"type": "join", "room": roomA, "nick": "甲", "session": sessA})
+	readWS(t, host)
+
+	guest := dial(t, url)
+	sendWS(t, guest, map[string]any{"type": "join", "room": roomA, "nick": "乙", "session": sessB})
+	guestID := readWS(t, guest)["self"].(map[string]any)["id"].(string)
+	readWS(t, host) // participant-joined
+
+	sendWS(t, host, map[string]any{"type": "kick", "id": guestID})
+	if m := readWS(t, guest); m["type"] != TypeKicked {
+		t.Fatalf("first message on guest = %v, want kicked", m)
+	}
+	_, _, err := guest.ReadMessage()
+	ce, ok := err.(*websocket.CloseError)
+	if !ok || ce.Code != CloseKicked {
+		t.Fatalf("close err = %v, want %d", err, CloseKicked)
+	}
+}

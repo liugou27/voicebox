@@ -54,6 +54,7 @@ const mode = ref<VoiceMode>(props.initialMode)
 const sensitivity = ref(props.initialSensitivity)
 const pttKey = ref(prefs.pttKey)
 const cueEnabled = ref(props.initialCueEnabled)
+const cueVolume = ref(prefs.cueVolume)
 const pttHeld = ref(false)
 const mic = ref<MediaStreamTrack | null>(props.micTrack)
 const inputId = ref(props.micTrack?.getSettings().deviceId ?? prefs.inputId)
@@ -189,7 +190,7 @@ async function toggleMic() {
   selfMuted.value = !selfMuted.value
   applyMic()
   props.session.setMuted(selfMuted.value)
-  props.audio.cue('mute')
+  props.audio.cue(selfMuted.value ? 'mute' : 'unmute')
 }
 
 function toggleDeafen() {
@@ -200,7 +201,7 @@ function toggleDeafen() {
     applyMic()
   }
   props.session.setDeafened(selfDeafened.value)
-  props.audio.cue('deafen')
+  props.audio.cue(selfDeafened.value ? 'deafen' : 'undeafen')
 }
 
 async function switchInput(id: string) {
@@ -292,9 +293,14 @@ watch(cueEnabled, (on) => {
   props.audio.cueEnabled = on
   savePrefs({ cueEnabled: on })
 })
+watch(cueVolume, (v) => {
+  props.audio.cueVolume = v
+  savePrefs({ cueVolume: v })
+})
 
 onMounted(async () => {
   props.audio.cueEnabled = cueEnabled.value
+  props.audio.cueVolume = cueVolume.value
 
   offs.push(
     props.session.on('state', (e) => {
@@ -314,9 +320,13 @@ onMounted(async () => {
       if (selfMember?.muted && !selfMuted.value) {
         selfMuted.value = true
         applyMic()
+        props.audio.cue('mute')
         pushToast('你已被房主静音')
       }
-      if (!prev) return
+      if (!prev) {
+        props.audio.cue('join')
+        return
+      }
       for (const [id, m] of r.members.entries()) {
         if (id !== r.self && !prev.members.has(id)) {
           props.audio.cue('join')
@@ -356,7 +366,10 @@ onMounted(async () => {
     }),
     props.session.on('chat', (msg) => {
       chatMessages.value = [...chatMessages.value.slice(-99), msg]
-      if (!showChat.value && msg.senderId !== self.value) unreadChat.value++
+      if (msg.senderId !== self.value) {
+        props.audio.cue('chat')
+        if (!showChat.value) unreadChat.value++
+      }
     }),
     props.session.on('error', (err) => {
       pushToast(err.message || err.code)
@@ -660,6 +673,7 @@ onBeforeUnmount(() => {
       :sensitivity="sensitivity"
       :ptt-key="pttKey"
       :cue-enabled="cueEnabled"
+      :cue-volume="cueVolume"
       :mic-level="levels.get(SELF) ?? 0"
       :mic-speaking="speaking.has(SELF)"
       @close="showSettings = false"
@@ -668,6 +682,8 @@ onBeforeUnmount(() => {
       @update-sensitivity="sensitivity = $event"
       @update-ptt-key="pttKey = $event"
       @update-cue-enabled="cueEnabled = $event"
+      @update-cue-volume="cueVolume = $event"
+      @test-cue="audio.cue('join')"
     />
   </section>
 </template>

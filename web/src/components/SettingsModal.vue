@@ -13,6 +13,7 @@ const props = defineProps<{
   sensitivity: number
   pttKey: string
   cueEnabled: boolean
+  cueVolume: number
   micLevel: number
   micSpeaking: boolean
 }>()
@@ -24,6 +25,8 @@ const emit = defineEmits<{
   updateSensitivity: [value: number]
   updatePttKey: [code: string]
   updateCueEnabled: [enabled: boolean]
+  updateCueVolume: [volume: number]
+  testCue: []
 }>()
 
 const recordingKey = ref(false)
@@ -152,15 +155,39 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <label class="flex cursor-pointer items-center justify-between text-xs text-slate-300">
-          <span>进退房 / 静音提示音</span>
-          <input
-            type="checkbox"
-            :checked="cueEnabled"
-            class="h-4 w-4 accent-indigo-500"
-            @change="emit('updateCueEnabled', ($event.target as HTMLInputElement).checked)"
-          />
-        </label>
+        <div class="space-y-2.5 rounded-xl border border-white/8 bg-[#0b0e14] p-3.5">
+          <div class="flex items-center justify-between text-xs text-slate-300">
+            <span>进退房 / 开关麦 / 聊天提示音</span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="rounded-lg border border-indigo-500/35 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-300 hover:bg-indigo-500/25"
+                @click="emit('testCue')"
+              >
+                试听
+              </button>
+              <input
+                type="checkbox"
+                :checked="cueEnabled"
+                class="h-4 w-4 accent-indigo-500"
+                @change="emit('updateCueEnabled', ($event.target as HTMLInputElement).checked)"
+              />
+            </div>
+          </div>
+          <div v-if="cueEnabled" class="flex items-center gap-3 text-xs text-slate-400">
+            <span class="shrink-0">提示音音量</span>
+            <input
+              type="range"
+              min="0.2"
+              max="1.5"
+              step="0.05"
+              :value="cueVolume"
+              class="h-1.5 flex-1 cursor-pointer accent-indigo-500"
+              @input="emit('updateCueVolume', Number(($event.target as HTMLInputElement).value))"
+            />
+            <span class="w-10 text-right font-mono text-[11px] text-slate-300">{{ Math.round(cueVolume * 100) }}%</span>
+          </div>
+        </div>
       </div>
     </div>
   </div>

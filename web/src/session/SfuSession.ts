@@ -281,6 +281,10 @@ export class SfuSession implements RoomSession {
   private onClose(code: number): void {
     this.teardown()
     if (this.leaving) return
+    if (code === 4003) {
+      this.setState('left', 'kicked')
+      return
+    }
     if (!shouldReconnect(code) || this.attempt >= MAX_ATTEMPTS) {
       this.setState('disconnected', code === 1008 ? 'rate-limited' : undefined)
       return

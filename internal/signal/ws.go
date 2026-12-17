@@ -12,6 +12,11 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+type closeReq struct {
+	code   int
+	reason string
+}
+
 // WSHandler 升级 WebSocket 并把连接接入 Hub。clientIP 提取限流用的客户端地址；
 // checkOrigin 用于只放行指定来源。
 func WSHandler(hub *Hub, limits Limits, clientIP func(*http.Request) string, checkOrigin func(*http.Request) bool, log *slog.Logger) http.Handler {
@@ -27,6 +32,7 @@ func WSHandler(hub *Hub, limits Limits, clientIP func(*http.Request) string, che
 			ip:          clientIP(r),
 			send:        make(chan []byte, 64),
 			done:        make(chan struct{}),
+			closeCh:     make(chan closeReq, 1),
 			pingEvery:   limits.HeartbeatPing,
 			readTimeout: limits.HeartbeatTimeout,
 			log:         log,
@@ -42,6 +48,7 @@ type wsSession struct {
 	ip          string
 	send        chan []byte
 	done        chan struct{}
+	closeCh     chan closeReq
 	once        sync.Once
 	pingEvery   time.Duration
 	readTimeout time.Duration
@@ -56,6 +63,11 @@ func (s *wsSession) Send(msg OutMessage) {
 		return
 	}
 	select {
+	case <-s.done:
+		return
+	default:
+	}
+	select {
 	case s.send <- b:
 	case <-s.done:
 	default:
@@ -64,15 +76,18 @@ func (s *wsSession) Send(msg OutMessage) {
 	}
 }
 
-// Close 发送关闭帧并断开连接；code 为 0 表示连接已断，只做清理。
+// Close 通知 writeLoop 先排空已入队消息再发送关闭帧并断开连接；code 为 0 表示连接已断，立即清理。
 func (s *wsSession) Close(code int, reason string) {
 	s.once.Do(func() {
-		if code != 0 {
-			_ = s.conn.WriteControl(websocket.CloseMessage,
-				websocket.FormatCloseMessage(code, reason), time.Now().Add(5*time.Second))
-		}
 		close(s.done)
-		_ = s.conn.Close()
+		if code == 0 {
+			_ = s.conn.Close()
+			return
+		}
+		select {
+		case s.closeCh <- closeReq{code: code, reason: reason}:
+		default:
+		}
 	})
 }
 
@@ -103,9 +118,13 @@ func (s *wsSession) extendDeadline() {
 func (s *wsSession) writeLoop() {
 	ticker := time.NewTicker(s.pingEvery)
 	defer ticker.Stop()
+	defer func() { _ = s.conn.Close() }()
 	for {
 		select {
-		case <-s.done:
+		case req := <-s.closeCh:
+			s.drainSend()
+			_ = s.conn.WriteControl(websocket.CloseMessage,
+				websocket.FormatCloseMessage(req.code, req.reason), time.Now().Add(5*time.Second))
 			return
 		case <-ticker.C:
 			if err := s.conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(10*time.Second)); err != nil {
@@ -113,11 +132,25 @@ func (s *wsSession) writeLoop() {
 				return
 			}
 		case msg := <-s.send:
-			_ = s.conn.SetWriteDeadline(time.Now().Add(10*time.Second))
+			_ = s.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 			if err := s.conn.WriteMessage(websocket.TextMessage, msg); err != nil {
 				s.Close(0, "")
 				return
 			}
+		}
+	}
+}
+
+func (s *wsSession) drainSend() {
+	for {
+		select {
+		case msg := <-s.send:
+			_ = s.conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+			if err := s.conn.WriteMessage(websocket.TextMessage, msg); err != nil {
+				return
+			}
+		default:
+			return
 		}
 	}
 }
