@@ -1,0 +1,26 @@
+cmd/voicebox/main.go
+  h_b44a35f6a1bc8a 1-118
+go.mod
+  h_b44a35f6a1bc8a 5-14,32
+go.sum
+  h_b44a35f6a1bc8a 37-38,41-42,49-50
+web/src/App.vue
+  h_b44a35f6a1bc8a 1-67
+web/src/components/ParticipantCard.vue
+  h_b44a35f6a1bc8a 1-51
+web/src/components/RoomPage.vue
+  h_b44a35f6a1bc8a 1-296
+web/src/global.d.ts
+  h_b44a35f6a1bc8a 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "317de95c0f7c7d53b3ebb44fc218f19b7a0abef9",
+  "prompts": {},
+  "humans": {
+    "h_b44a35f6a1bc8a": {
+      "author": "liufeng <liufeng@dtstack.com>"
+    }
+  }
+}
