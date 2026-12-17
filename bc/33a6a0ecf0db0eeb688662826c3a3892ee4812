@@ -1,0 +1,30 @@
+web/src/audio/AudioEngine.ts
+  h_b44a35f6a1bc8a 1-162
+web/src/audio/levelWorklet.js
+  h_b44a35f6a1bc8a 1-42
+web/src/session/SfuSession.ts
+  h_b44a35f6a1bc8a 1-291
+web/src/session/backoff.test.ts
+  h_b44a35f6a1bc8a 1-17
+web/src/session/backoff.ts
+  h_b44a35f6a1bc8a 1-14
+web/src/session/roster.test.ts
+  h_b44a35f6a1bc8a 1-21
+web/src/session/roster.ts
+  h_b44a35f6a1bc8a 1-39
+web/src/session/signaling.ts
+  h_b44a35f6a1bc8a 1-25
+web/src/session/types.ts
+  h_b44a35f6a1bc8a 1-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bc33a6a0ecf0db0eeb688662826c3a3892ee4812",
+  "prompts": {},
+  "humans": {
+    "h_b44a35f6a1bc8a": {
+      "author": "liufeng <liufeng@dtstack.com>"
+    }
+  }
+}
