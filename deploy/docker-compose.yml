@@ -1,0 +1,18 @@
+services:
+  voicebox:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: voicebox:latest
+    # host 网络让 UDP 媒体端口绕开 docker-proxy，并让服务器看到真实的客户端地址。
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      VOICEBOX_DOMAIN: ${VOICEBOX_DOMAIN:?set VOICEBOX_DOMAIN}
+      VOICEBOX_ACME_EMAIL: ${VOICEBOX_ACME_EMAIL:?set VOICEBOX_ACME_EMAIL}
+      VOICEBOX_NAT_1TO1_IP: ${VOICEBOX_NAT_1TO1_IP:-}
+    volumes:
+      - certs:/var/lib/voicebox/certs
+
+volumes:
+  certs:
