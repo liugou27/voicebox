@@ -4,11 +4,12 @@ import type { Participant } from './types'
 export interface Roster {
   self: string
   host: string
+  maxParticipants?: number
   members: Map<string, Participant>
 }
 
 export type RosterEvent =
-  | { type: 'joined'; self: Participant; host: string; participants: Participant[] }
+  | { type: 'joined'; self: Participant; host: string; participants: Participant[]; maxParticipants?: number }
   | { type: 'participant-joined'; participant: Participant }
   | { type: 'participant-left'; id: string }
   | { type: 'participant-update'; id: string; muted: boolean; deafened: boolean }
@@ -21,7 +22,12 @@ export function reduce(roster: Roster, event: RosterEvent): Roster {
       members.clear()
       members.set(event.self.id, event.self)
       for (const p of event.participants) members.set(p.id, p)
-      return { self: event.self.id, host: event.host, members }
+      return {
+        self: event.self.id,
+        host: event.host,
+        maxParticipants: event.maxParticipants ?? roster.maxParticipants ?? 8,
+        members,
+      }
     case 'participant-joined':
       members.set(event.participant.id, event.participant)
       return { ...roster, members }

@@ -2,7 +2,7 @@ import { sessionId } from '../room'
 import { MAX_ATTEMPTS, backoffSeconds, shouldReconnect } from './backoff'
 import { reduce, type Roster, type RosterEvent } from './roster'
 import { waitIceGathering } from './signaling'
-import type { RoomSession, SessionState, StateEvent, TrackEvent } from './types'
+import type { ChatMessage, ErrorEvent, RoomSession, SessionState, StateEvent, TrackEvent } from './types'
 
 export interface SfuOptions {
   /** 信令地址，例如 wss://voice.example.com/ws */
@@ -14,6 +14,8 @@ export interface SfuOptions {
 
 type InMsg =
   | RosterEvent
+  | ({ type: 'chat' } & ChatMessage)
+  | { type: 'chat-history'; messages: ChatMessage[] }
   | { type: 'offer'; sdp: string }
   | { type: 'answer'; sdp: string }
   | { type: 'kicked'; reason: string }
@@ -43,7 +45,7 @@ export class SfuSession implements RoomSession {
   private currentState: SessionState = 'idle'
   private room = ''
   private nick = ''
-  private roster: Roster = { self: '', host: '', members: new Map() }
+  private roster: Roster = { self: '', host: '', maxParticipants: 8, members: new Map() }
   private remote = new Map<string, MediaStream>()
   private readonly iceServers: RTCIceServer[]
 
@@ -86,6 +88,10 @@ export class SfuSession implements RoomSession {
     this.send({ type: 'mute', id, on })
   }
 
+  sendChat(text: string): void {
+    this.send({ type: 'chat', text })
+  }
+
   async startMicrophone(track: MediaStreamTrack): Promise<void> {
     return this.enqueue(async () => {
       await this.attachMic(track)
@@ -113,6 +119,9 @@ export class SfuSession implements RoomSession {
   on(event: 'participants', cb: (roster: Roster) => void): () => void
   on(event: 'track', cb: (e: TrackEvent) => void): () => void
   on(event: 'state', cb: (e: StateEvent) => void): () => void
+  on(event: 'chat', cb: (msg: ChatMessage) => void): () => void
+  on(event: 'chat-history', cb: (msgs: ChatMessage[]) => void): () => void
+  on(event: 'error', cb: (err: ErrorEvent) => void): () => void
   on(event: string, cb: Listener): () => void {
     let set = this.listeners.get(event)
     if (!set) {
@@ -170,11 +179,26 @@ export class SfuSession implements RoomSession {
       return
     }
     switch (msg.type) {
+      case 'chat':
+        this.emit('chat', {
+          id: msg.id,
+          senderId: msg.senderId,
+          senderNick: msg.senderNick,
+          text: msg.text,
+          ts: msg.ts,
+        })
+        return
+      case 'chat-history':
+        this.emit('chat-history', msg.messages)
+        return
       case 'offer':
         await this.onRemoteOffer(msg.sdp)
         return
       case 'answer':
         await this.onAnswer(msg.sdp)
+        return
+      case 'error':
+        this.emit('error', { code: msg.code, message: msg.message })
         return
       case 'kicked':
         this.leaving = true
@@ -258,7 +282,7 @@ export class SfuSession implements RoomSession {
     this.teardown()
     if (this.leaving) return
     if (!shouldReconnect(code) || this.attempt >= MAX_ATTEMPTS) {
-      this.setState('disconnected')
+      this.setState('disconnected', code === 1008 ? 'rate-limited' : undefined)
       return
     }
     this.setState('reconnecting')
@@ -280,7 +304,7 @@ export class SfuSession implements RoomSession {
       this.pc = null
     }
     for (const id of [...this.remote.keys()]) this.removeRemote(id)
-    this.roster = { self: '', host: '', members: new Map() }
+    this.roster = { self: '', host: '', maxParticipants: 8, members: new Map() }
     if (this.ws) {
       const ws = this.ws
       this.ws = null

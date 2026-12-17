@@ -19,6 +19,7 @@ export class AudioEngine {
   readonly ctx: AudioContext
   private sinks = new Map<string, Sink>()
   private deafened = false
+  cueEnabled = true
 
   private constructor(ctx: AudioContext) {
     this.ctx = ctx
@@ -34,7 +35,12 @@ export class AudioEngine {
 
   /** 接入一路远端音频。隐藏的静音 <audio> 让 Chromium 持续拉流并把它计入回声消除的参考信号，
    *  GainNode 负责单人音量；说话检测取自音量之前的原始信号。 */
-  attachRemote(id: string, stream: MediaStream, onSpeaking: (speaking: boolean) => void): void {
+  attachRemote(
+    id: string,
+    stream: MediaStream,
+    onSpeaking: (speaking: boolean) => void,
+    onLevel?: (level: number) => void,
+  ): void {
     this.detachRemote(id)
     const el = document.createElement('audio')
     el.muted = true
@@ -47,7 +53,7 @@ export class AudioEngine {
     const source = this.ctx.createMediaStreamSource(stream)
     const gain = this.ctx.createGain()
     source.connect(gain).connect(this.ctx.destination)
-    const meter = this.meterNode(onSpeaking)
+    const meter = this.meterNode(onSpeaking, onLevel)
     source.connect(meter)
 
     this.sinks.set(id, { source, gain, meter, el, volume: 1 })
@@ -76,12 +82,18 @@ export class AudioEngine {
   /** 拒听只把远端增益置 0，不暂停 AudioContext，提示音与本地检测继续工作。 */
   setDeafened(on: boolean): void {
     this.deafened = on
-    for (const id of this.sinks.keys()) this.setVolume(id, this.sinks.get(id)!.volume)
+    for (const sink of this.sinks.values()) {
+      sink.gain.gain.value = on ? 0 : sink.volume
+    }
   }
 
-  /** 对一路本地音频做说话检测，返回的句柄用于调节灵敏度与释放。 */
-  meterLocal(stream: MediaStream, onSpeaking: (speaking: boolean) => void): Meter {
-    const meter = this.meterNode(onSpeaking)
+  /** 对一路本地音频做说话检测与电平采集，返回的句柄用于调节灵敏度与释放。 */
+  meterLocal(
+    stream: MediaStream,
+    onSpeaking: (speaking: boolean) => void,
+    onLevel?: (level: number) => void,
+  ): Meter {
+    const meter = this.meterNode(onSpeaking, onLevel)
     const source = this.ctx.createMediaStreamSource(stream)
     source.connect(meter)
     return {
@@ -93,12 +105,25 @@ export class AudioEngine {
     }
   }
 
+  /** 进房前本地试音回听：将麦克风直通本地扬声器，返回停止函数。 */
+  startMonitor(stream: MediaStream): () => void {
+    const source = this.ctx.createMediaStreamSource(stream)
+    const gain = this.ctx.createGain()
+    gain.gain.value = 0.85
+    source.connect(gain).connect(this.ctx.destination)
+    return () => {
+      source.disconnect()
+      gain.disconnect()
+    }
+  }
+
   setThreshold(meter: Meter, threshold: number): void {
     meter.node.parameters.get('threshold')!.value = Math.max(0.0001, threshold)
   }
 
   /** 播放状态提示音，让切到全屏游戏的玩家感知成员与开关变化。 */
   cue(kind: Cue): void {
+    if (!this.cueEnabled || this.ctx.state === 'closed') return
     const notes: Record<Cue, [number, number][]> = {
       join: [[660, 0]],
       leave: [[440, 0]],
@@ -114,7 +139,7 @@ export class AudioEngine {
       const gain = this.ctx.createGain()
       osc.frequency.value = freq
       gain.gain.setValueAtTime(0.0001, t0 + offset)
-      gain.gain.exponentialRampToValueAtTime(0.15, t0 + offset + 0.01)
+      gain.gain.exponentialRampToValueAtTime(0.14, t0 + offset + 0.01)
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + offset + 0.12)
       osc.connect(gain).connect(this.ctx.destination)
       osc.start(t0 + offset)
@@ -138,9 +163,15 @@ export class AudioEngine {
     }
   }
 
-  private meterNode(onSpeaking: (speaking: boolean) => void): AudioWorkletNode {
+  private meterNode(
+    onSpeaking: (speaking: boolean) => void,
+    onLevel?: (level: number) => void,
+  ): AudioWorkletNode {
     const meter = new AudioWorkletNode(this.ctx, 'level-meter', { outputChannelCount: [1] })
-    meter.port.onmessage = (e: MessageEvent<{ speaking: boolean }>) => onSpeaking(e.data.speaking)
+    meter.port.onmessage = (e: MessageEvent<{ speaking?: boolean; level?: number }>) => {
+      if (typeof e.data.speaking === 'boolean') onSpeaking(e.data.speaking)
+      if (typeof e.data.level === 'number' && onLevel) onLevel(e.data.level)
+    }
     // 没有连到 destination 的节点不会被拉取音频；worklet 的输出是静音。
     meter.connect(this.ctx.destination)
     return meter

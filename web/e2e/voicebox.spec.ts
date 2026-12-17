@@ -44,17 +44,28 @@ async function inboundPackets(page: Page): Promise<number> {
   })
 }
 
-test('两个页面互相收到音频，中途加入者收到既有音频', async ({ browser }) => {
+test('两个页面互相收到音频，且进房前显示在线人数与实时文字聊天', async ({ browser }) => {
   const room = uniqueRoom(1)
   const { a, b, close } = await openPeers(browser)
   try {
     await join(a, room, '甲')
-    await join(b, room, '乙')
+
+    // 乙打开链接时应先看到「当前在线 1 / 8 人」的预览。
+    await b.goto(`/r/${room}`)
+    await expect(b.getByText('当前在线 1 / 8 人')).toBeVisible()
+    await b.getByLabel('昵称').fill('乙')
+    await b.getByRole('button', { name: '加入房间' }).click()
+    await expect(b.getByTestId('room')).toHaveAttribute('data-state', 'connected')
 
     await expect(a.getByTestId('card')).toHaveCount(2)
     await expect(b.getByTestId('card')).toHaveCount(2)
     await expect.poll(() => inboundPackets(a), { timeout: 15_000 }).toBeGreaterThan(0)
     await expect.poll(() => inboundPackets(b), { timeout: 15_000 }).toBeGreaterThan(0)
+
+    // 发送文字聊天并验证双方收到。
+    await a.getByTestId('chat-input').fill('游戏房号 8848')
+    await a.getByTestId('chat-input').press('Enter')
+    await expect(b.getByTestId('chat-list')).toContainText('游戏房号 8848')
   } finally {
     await close()
   }
@@ -78,12 +89,15 @@ test('信令闪断后自动重连并恢复，对方房间里没有幽灵成员',
   }
 })
 
-test('刷新后重新加入：沿用 session、保留房主、没有幽灵成员', async ({ browser }) => {
+test('刷新后重新加入：沿用 session、保留房主与聊天历史、没有幽灵成员', async ({ browser }) => {
   const room = uniqueRoom(3)
   const { a, b, close } = await openPeers(browser)
   try {
     await join(a, room, '甲')
     await join(b, room, '乙')
+    await b.getByTestId('chat-input').fill('密码 6666')
+    await b.getByTestId('chat-input').press('Enter')
+    await expect(a.getByTestId('chat-list')).toContainText('密码 6666')
 
     await a.reload()
     await a.getByRole('button', { name: '加入房间' }).click()
@@ -91,6 +105,7 @@ test('刷新后重新加入：沿用 session、保留房主、没有幽灵成员
 
     await expect(b.getByTestId('card')).toHaveCount(2)
     await expect(a.locator('[data-testid="card"][data-self="true"]')).toHaveAttribute('data-host', 'true')
+    await expect(a.getByTestId('chat-list')).toContainText('密码 6666')
   } finally {
     await close()
   }

@@ -16,15 +16,26 @@ export default defineConfig({
       ],
     },
   },
-  webServer: {
-    command: 'npm run build && go run ../cmd/voicebox',
-    url: 'http://127.0.0.1:8099/healthz',
-    reuseExistingServer: true,
-    timeout: 180_000,
-    env: {
-      VOICEBOX_TLS: 'off',
-      VOICEBOX_LISTEN: '127.0.0.1:8099',
-      VOICEBOX_UDP_PORT: '18443',
+  webServer: [
+    {
+      command: 'go run ../cmd/voicebox',
+      url: 'http://127.0.0.1:18099/healthz',
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        VOICEBOX_TLS: 'off',
+        VOICEBOX_LISTEN: '127.0.0.1:18099',
+        VOICEBOX_UDP_PORT: '18443',
+      },
     },
-  },
+    {
+      command: 'npm run build && npx vite preview --host 127.0.0.1 --port 8099 --strictPort',
+      url: 'http://127.0.0.1:8099',
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        VITE_BACKEND_ORIGIN: 'http://127.0.0.1:18099',
+      },
+    },
+  ],
 })
