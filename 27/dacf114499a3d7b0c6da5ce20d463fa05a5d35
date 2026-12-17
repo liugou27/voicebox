@@ -1,0 +1,36 @@
+web/embed.go
+  h_b44a35f6a1bc8a 1-15
+web/index.html
+  h_b44a35f6a1bc8a 1-12
+web/package-lock.json
+  h_b44a35f6a1bc8a 1-2557
+web/package.json
+  h_b44a35f6a1bc8a 1-24
+web/src/components/JoinPage.vue
+  h_b44a35f6a1bc8a 1-66
+web/src/env.d.ts
+  h_b44a35f6a1bc8a 1-5
+web/src/main.ts
+  h_b44a35f6a1bc8a 1-5
+web/src/room.test.ts
+  h_b44a35f6a1bc8a 1-25
+web/src/room.ts
+  h_b44a35f6a1bc8a 1-35
+web/src/style.css
+  h_b44a35f6a1bc8a 1-20
+web/tsconfig.json
+  h_b44a35f6a1bc8a 1-14
+web/vite.config.ts
+  h_b44a35f6a1bc8a 1-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "27dacf114499a3d7b0c6da5ce20d463fa05a5d35",
+  "prompts": {},
+  "humans": {
+    "h_b44a35f6a1bc8a": {
+      "author": "liufeng <liufeng@dtstack.com>"
+    }
+  }
+}
