@@ -1,0 +1,28 @@
+internal/signal/ws.go
+  h_b44a35f6a1bc8a 15-19,35,51,66-70,79,83-90,121,124-127,135,143-156
+internal/signal/ws_test.go
+  h_b44a35f6a1bc8a 137-158
+web/playwright.config.ts
+  h_b44a35f6a1bc8a 28
+web/src/audio/AudioEngine.ts
+  h_b44a35f6a1bc8a 3,23,125,128-154,156-165,168-174,176,179-187
+web/src/components/RoomPage.vue
+  h_b44a35f6a1bc8a 57,193,204,296-299,303,323,326-329,369-372,676,685-686
+web/src/components/SettingsModal.vue
+  h_b44a35f6a1bc8a 16,28-29,158-190
+web/src/prefs.ts
+  h_b44a35f6a1bc8a 11,25,45
+web/src/session/SfuSession.ts
+  h_b44a35f6a1bc8a 284-287
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "dcef7f12a795bfab2288e6c8d9e8f6d0c9161d65",
+  "prompts": {},
+  "humans": {
+    "h_b44a35f6a1bc8a": {
+      "author": "liufeng <liufeng@dtstack.com>"
+    }
+  }
+}
