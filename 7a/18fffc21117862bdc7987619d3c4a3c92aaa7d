@@ -1,0 +1,36 @@
+cmd/voicebox/main.go
+  h_b44a35f6a1bc8a 1,54-55,57,60
+internal/config/config.go
+  h_b44a35f6a1bc8a 33,52,124-133
+internal/config/config_test.go
+  h_b44a35f6a1bc8a 3-6,30-31,39-42
+internal/httpapi/server.go
+  h_b44a35f6a1bc8a 1,5,9,12,18-20,23-31,34-52,54-61,64,66-74,76-78,80,99-111
+internal/httpapi/server_test.go
+  h_b44a35f6a1bc8a 4,29-34,36-65,70-72,79-83
+internal/room/room.go
+  h_b44a35f6a1bc8a 1,12-13,19-27,55,78-91,181-201,270-280
+internal/room/room_test.go
+  h_b44a35f6a1bc8a 5,142-167
+internal/signal/hub.go
+  h_b44a35f6a1bc8a 39,106-107,181,187-189,326-346
+internal/signal/hub_test.go
+  h_b44a35f6a1bc8a 299-320
+internal/signal/messages.go
+  h_b44a35f6a1bc8a 4-5,14,21,70,107-120,147-148,173-187
+internal/signal/messages_test.go
+  h_b44a35f6a1bc8a 47-57
+internal/signal/validate.go
+  h_b44a35f6a1bc8a 7,36-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7a18fffc21117862bdc7987619d3c4a3c92aaa7d",
+  "prompts": {},
+  "humans": {
+    "h_b44a35f6a1bc8a": {
+      "author": "liufeng <liufeng@dtstack.com>"
+    }
+  }
+}
