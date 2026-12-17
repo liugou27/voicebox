@@ -1,4 +1,4 @@
-// Package room 维护房间与成员的纯逻辑状态。
+// Package room 维护房间、成员与瞬时聊天记录的纯逻辑状态。
 package room
 
 import (
@@ -9,9 +9,20 @@ import (
 	"time"
 )
 
+const maxChatHistory = 50
+
 type Participant struct {
 	ID, Nickname    string
 	Muted, Deafened bool
+}
+
+// ChatEntry 表示一条保存在房间内存中的文字消息。
+type ChatEntry struct {
+	ID         string `json:"id"`
+	SenderID   string `json:"senderId"`
+	SenderNick string `json:"senderNick"`
+	Text       string `json:"text"`
+	TS         int64  `json:"ts"`
 }
 
 var (
@@ -41,6 +52,7 @@ type Room struct {
 	members map[string]*member
 	bySess  map[string]*member
 	recent  map[string]departed
+	chats   []ChatEntry
 }
 
 type Registry struct {
@@ -61,6 +73,20 @@ func NewRegistry(maxRoomSize, maxRooms int, rejoinWindow time.Duration) *Registr
 		now:         time.Now,
 		rooms:       map[string]*Room{},
 	}
+}
+
+// Summary 返回房间当前在线人数、上限及是否存在，供进房前预览使用。
+func (r *Registry) Summary(roomID string) (count, max int, exists bool) {
+	r.mu.Lock()
+	rm, ok := r.rooms[roomID]
+	r.mu.Unlock()
+	if !ok {
+		return 0, r.maxRoomSize, false
+	}
+	rm.mu.Lock()
+	n := len(rm.members)
+	rm.mu.Unlock()
+	return n, r.maxRoomSize, true
 }
 
 // Join 在房间不存在时创建房间。同一 sessionID 的成员仍在房间内时以新成员替换旧成员；
@@ -152,6 +178,27 @@ func (r *Registry) SetDeafened(roomID, id string, deafened bool) (*Room, error) 
 	})
 }
 
+// AppendChat 记录一条房间聊天消息，最多保留最近 maxChatHistory 条。
+func (r *Registry) AppendChat(roomID string, entry ChatEntry) (*Room, error) {
+	r.mu.Lock()
+	rm, ok := r.rooms[roomID]
+	r.mu.Unlock()
+	if !ok {
+		return nil, ErrRoomNotFound
+	}
+
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	if _, ok := rm.members[entry.SenderID]; !ok {
+		return nil, ErrNotFound
+	}
+	rm.chats = append(rm.chats, entry)
+	if len(rm.chats) > maxChatHistory {
+		rm.chats = append([]ChatEntry(nil), rm.chats[len(rm.chats)-maxChatHistory:]...)
+	}
+	return rm, nil
+}
+
 func (r *Registry) update(roomID, id string, fn func(*member)) (*Room, error) {
 	r.mu.Lock()
 	rm, ok := r.rooms[roomID]
@@ -219,4 +266,15 @@ func (rm *Room) Get(id string) (Participant, bool) {
 		return Participant{}, false
 	}
 	return m.Participant, true
+}
+
+func (rm *Room) ChatHistory() []ChatEntry {
+	rm.mu.Lock()
+	defer rm.mu.Unlock()
+	if len(rm.chats) == 0 {
+		return nil
+	}
+	out := make([]ChatEntry, len(rm.chats))
+	copy(out, rm.chats)
+	return out
 }

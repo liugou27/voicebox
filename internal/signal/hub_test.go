@@ -296,3 +296,25 @@ func TestServerOfferIsDeliveredAndGlareSendsNoAnswer(t *testing.T) {
 		t.Fatal("glared offer must not mark ready")
 	}
 }
+
+func TestChatBroadcastsAndReplaysHistoryOnJoin(t *testing.T) {
+	h, _ := newTestHub(8, 100, time.Minute)
+	a := joinAs(t, h, "1.1.1.1", "甲", sessA)
+	h.HandleMessage(a, []byte(`{"type":"chat","text":" 游戏房间 12345 "}`))
+
+	chatMsg, ok := last(a.sent).(*Chat)
+	if !ok || chatMsg.Text != "游戏房间 12345" || chatMsg.SenderNick != "甲" {
+		t.Fatalf("last = %+v, want chat", last(a.sent))
+	}
+
+	b := joinAs(t, h, "2.2.2.2", "乙", sessB)
+	var hist *ChatHistory
+	for _, m := range b.sent {
+		if ch, ok := m.(*ChatHistory); ok {
+			hist = ch
+		}
+	}
+	if hist == nil || len(hist.Messages) != 1 || hist.Messages[0].Text != "游戏房间 12345" {
+		t.Fatalf("history = %+v", hist)
+	}
+}

@@ -44,6 +44,17 @@ func TestValidSessionAndID(t *testing.T) {
 	}
 }
 
+func TestNormalizeChat(t *testing.T) {
+	if got, err := NormalizeChat(" \x00hello\nworld\x07 "); err != nil || got != "hello\nworld" {
+		t.Fatalf("NormalizeChat() = %q, %v", got, err)
+	}
+	for _, bad := range []string{"", "  \n ", strings.Repeat("a", 501)} {
+		if _, err := NormalizeChat(bad); err == nil {
+			t.Errorf("want error for %q", bad)
+		}
+	}
+}
+
 func TestJoinedJSONShape(t *testing.T) {
 	b, err := json.Marshal(NewJoined(Participant{ID: "ab12cd34", Nick: "甲"}, "ab12cd34", nil, 8))
 	want := `{"type":"joined","self":{"id":"ab12cd34","nick":"甲","muted":false,"deafened":false},"host":"ab12cd34","participants":[],"iceServers":[],"maxParticipants":8}`

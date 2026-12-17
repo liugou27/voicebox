@@ -2,6 +2,7 @@ package room
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -136,5 +137,31 @@ func TestSetDeafenedLinksMute(t *testing.T) {
 	}
 	if _, err := r.SetMuted(roomA, "nope", true); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("want ErrNotFound, got %v", err)
+	}
+}
+
+func TestSummaryAndChatHistoryRing(t *testing.T) {
+	r := NewRegistry(8, 10, time.Minute)
+	if count, max, exists := r.Summary(roomA); exists || count != 0 || max != 8 {
+		t.Fatalf("missing room summary = %d/%d/%v", count, max, exists)
+	}
+	rm := mustJoin(t, r, roomA, sessA, "a1")
+	if count, max, exists := r.Summary(roomA); !exists || count != 1 || max != 8 {
+		t.Fatalf("active room summary = %d/%d/%v", count, max, exists)
+	}
+	for i := 0; i < 60; i++ {
+		if _, err := r.AppendChat(roomA, ChatEntry{
+			ID:         fmt.Sprintf("m%d", i),
+			SenderID:   "a1",
+			SenderNick: "a1",
+			Text:       fmt.Sprintf("msg-%d", i),
+			TS:         int64(i),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hist := rm.ChatHistory()
+	if len(hist) != maxChatHistory || hist[0].Text != "msg-10" || hist[len(hist)-1].Text != "msg-59" {
+		t.Fatalf("history len=%d first=%q last=%q", len(hist), hist[0].Text, hist[len(hist)-1].Text)
 	}
 }

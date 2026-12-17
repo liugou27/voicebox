@@ -1,4 +1,4 @@
-// Command voicebox 运行开黑语音房服务：HTTPS 页面、WSS 信令与 SFU 音频转发。
+// Command voicebox 运行纯后端服务：REST 接口、WSS 信令与 SFU 音频转发。
 package main
 
 import (
@@ -18,7 +18,6 @@ import (
 	"voicebox/internal/room"
 	"voicebox/internal/sfu"
 	signaling "voicebox/internal/signal"
-	"voicebox/web"
 )
 
 func main() {
@@ -52,16 +51,13 @@ func run(log *slog.Logger) error {
 		HeartbeatPing:    20 * time.Second,
 		HeartbeatTimeout: 60 * time.Second,
 	}
-	hub = signaling.NewHub(room.NewRegistry(cfg.MaxRoomSize, cfg.MaxRooms, 60*time.Second), engine, limits)
+	rooms := room.NewRegistry(cfg.MaxRoomSize, cfg.MaxRooms, 60*time.Second)
+	hub = signaling.NewHub(rooms, engine, limits)
 
-	dist, err := web.FS()
-	if err != nil {
-		return err
-	}
-	opts := httpapi.Options{Domain: cfg.Domain, TrustProxy: cfg.TrustProxy}
+	opts := httpapi.Options{Domain: cfg.Domain, CORSOrigins: cfg.CORSOrigins, TrustProxy: cfg.TrustProxy}
 	srv := &http.Server{
 		Addr:              cfg.Listen,
-		Handler:           httpapi.New(hub, dist, limits, opts, log),
+		Handler:           httpapi.New(hub, rooms, limits, opts, log),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

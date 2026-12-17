@@ -30,6 +30,7 @@ const (
 
 type Config struct {
 	Domain       string
+	CORSOrigins  []string
 	TLS          TLSMode
 	ACMEEmail    string
 	ACMECacheDir string
@@ -48,6 +49,7 @@ type Config struct {
 func Load() (Config, error) {
 	c := Config{
 		Domain:       strings.TrimSpace(os.Getenv("VOICEBOX_DOMAIN")),
+		CORSOrigins:  splitCSV(os.Getenv("VOICEBOX_CORS_ORIGINS")),
 		TLS:          TLSMode(env("VOICEBOX_TLS", string(TLSAuto))),
 		ACMEEmail:    strings.TrimSpace(os.Getenv("VOICEBOX_ACME_EMAIL")),
 		ACMECacheDir: env("VOICEBOX_ACME_CACHE_DIR", "/var/lib/voicebox/certs"),
@@ -117,6 +119,16 @@ func (c Config) ResolveTLS() ResolvedTLS {
 		return ResolvedACME
 	}
 	return ResolvedOff
+}
+
+func splitCSV(s string) []string {
+	var out []string
+	for _, part := range strings.Split(s, ",") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }
 
 func env(key, def string) string {

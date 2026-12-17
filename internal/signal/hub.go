@@ -36,6 +36,7 @@ type connState struct {
 	ip        string
 	room      string // 非空表示已入房
 	id        string
+	nick      string
 	sessionID string
 	ready     bool
 	joinTimer *time.Timer
@@ -102,6 +103,8 @@ func (h *Hub) HandleMessage(s Session, raw []byte) {
 		h.deafen(st, &in)
 	case TypeKick:
 		h.kick(st, &in)
+	case TypeChat:
+		h.chat(st, &in)
 	case TypePing:
 		s.Send(NewPong())
 	default:
@@ -175,12 +178,15 @@ func (h *Hub) join(st *connState, in *InMessage) {
 
 	self, _ := rm.Get(id)
 	h.mu.Lock()
-	st.room, st.id, st.sessionID = roomID, id, in.Session
+	st.room, st.id, st.nick, st.sessionID = roomID, id, in.Nick, in.Session
 	h.byPeer[peerKey(roomID, id)] = st
 	h.mu.Unlock()
 	h.log.Info("join", "room", roomID, "peer", id, "ip", st.ip)
 
 	st.session.Send(NewJoined(toSignal(self), rm.HostID(), without(toSignals(rm.Participants()), id), h.limits.MaxRoomSize))
+	if hist := rm.ChatHistory(); len(hist) > 0 {
+		st.session.Send(NewChatHistory(hist))
+	}
 	h.broadcast(rm, id, NewParticipantJoined(toSignal(self)))
 	if rm.HostID() == id {
 		h.broadcast(rm, id, NewHostChanged(id))
@@ -315,6 +321,27 @@ func (h *Hub) kick(st *connState, in *InMessage) {
 	target := h.lookup(st.room, in.ID)
 	target.session.Send(NewKicked("kicked-by-host"))
 	h.remove(target, CloseKicked, "kicked by host")
+}
+
+func (h *Hub) chat(st *connState, in *InMessage) {
+	text, err := NormalizeChat(in.Text)
+	if err != nil {
+		h.reject(st.session, CodeInvalidMessage, err.Error())
+		return
+	}
+	entry := room.ChatEntry{
+		ID:         newPeerID(),
+		SenderID:   st.id,
+		SenderNick: st.nick,
+		Text:       text,
+		TS:         time.Now().UnixMilli(),
+	}
+	rm, err := h.rooms.AppendChat(st.room, entry)
+	if err != nil {
+		h.reject(st.session, CodeNoSuchParticipant, "成员不存在")
+		return
+	}
+	h.broadcast(rm, "", NewChat(entry))
 }
 
 // requireHost 校验当前连接是房主且目标成员在房间里；不满足时已发送 error 并返回 false。

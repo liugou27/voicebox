@@ -1,12 +1,12 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -14,13 +14,6 @@ import (
 	"voicebox/internal/room"
 	"voicebox/internal/signal"
 )
-
-func testFS() fstest.MapFS {
-	return fstest.MapFS{
-		"index.html":    {Data: []byte("<html>voicebox</html>")},
-		"assets/app.js": {Data: []byte("console.log(1)")},
-	}
-}
 
 func apiLimits() signal.Limits {
 	return signal.Limits{
@@ -33,37 +26,61 @@ func apiLimits() signal.Limits {
 	}
 }
 
-func TestRoutes(t *testing.T) {
-	h := New(signal.NewHub(room.NewRegistry(8, 10, time.Minute), nil, apiLimits()), testFS(), apiLimits(), Options{}, slog.Default())
+func TestRoutesAndRoomSummary(t *testing.T) {
+	rooms := room.NewRegistry(8, 10, time.Minute)
+	_, _, _ = rooms.Join("ABCDEFGH23", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", room.Participant{ID: "p1", Nickname: "甲"})
+	h := New(signal.NewHub(rooms, nil, apiLimits()), rooms, apiLimits(), Options{
+		CORSOrigins: []string{"http://localhost:5173"},
+	}, slog.Default())
 
-	for _, tc := range []struct {
-		path, body string
-		status     int
-	}{
-		{"/healthz", "", http.StatusOK},
-		{"/", "<html>voicebox</html>", http.StatusOK},
-		{"/r/ABCDEFGH23", "<html>voicebox</html>", http.StatusOK},
-		{"/assets", "<html>voicebox</html>", http.StatusOK},
-		{"/assets/app.js", "console.log(1)", http.StatusOK},
-	} {
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
-		if rec.Code != tc.status || !strings.Contains(rec.Body.String(), tc.body) {
-			t.Errorf("GET %s = %d %q; want %d containing %q", tc.path, rec.Code, rec.Body.String(), tc.status, tc.body)
-		}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req.Header.Set("Origin", "http://localhost:5173")
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || rec.Header().Get("Access-Control-Allow-Origin") != "http://localhost:5173" {
+		t.Fatalf("healthz = %d cors=%q", rec.Code, rec.Header().Get("Access-Control-Allow-Origin"))
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/rooms/abcdefgh23", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("summary status = %d", rec.Code)
+	}
+	var sum roomSummaryResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &sum); err != nil || !sum.Exists || sum.ParticipantCount != 1 || sum.MaxRoomSize != 8 || sum.Full {
+		t.Fatalf("summary = %+v, err=%v", sum, err)
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/rooms/bad", nil))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("bad room status = %d, want 400", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	pre := httptest.NewRequest(http.MethodOptions, "/api/rooms/ABCDEFGH23", nil)
+	pre.Header.Set("Origin", "http://localhost:5173")
+	h.ServeHTTP(rec, pre)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("preflight = %d, want 204", rec.Code)
 	}
 }
 
 func TestWSOriginCheck(t *testing.T) {
-	opts := Options{Domain: "v.example.com"}
-	h := New(signal.NewHub(room.NewRegistry(8, 10, time.Minute), nil, apiLimits()), testFS(), apiLimits(), opts, slog.Default())
+	opts := Options{Domain: "v.example.com", CORSOrigins: []string{"https://v.example.com", "https://app.example.com"}}
+	rooms := room.NewRegistry(8, 10, time.Minute)
+	h := New(signal.NewHub(rooms, nil, apiLimits()), rooms, apiLimits(), opts, slog.Default())
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 
 	for _, tc := range []struct {
 		origin string
 		wantOK bool
-	}{{"https://v.example.com", true}, {"https://evil.example.com", false}} {
+	}{
+		{"https://v.example.com", true},
+		{"https://app.example.com", true},
+		{"https://evil.example.com", false},
+	} {
 		header := http.Header{}
 		header.Set("Origin", tc.origin)
 		c, resp, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"/ws", header)

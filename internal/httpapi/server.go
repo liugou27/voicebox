@@ -1,46 +1,83 @@
-// Package httpapi 提供静态页面、健康检查与 WebSocket 入口。
+// Package httpapi 提供纯后端 REST 接口、健康检查、CORS 中间件与 WebSocket 信令入口。
 package httpapi
 
 import (
-	"io/fs"
+	"encoding/json"
 	"log/slog"
 	"net"
 	"net/http"
-	"path"
+	"slices"
 	"strings"
 
+	"voicebox/internal/room"
 	"voicebox/internal/signal"
 )
 
 // Options 是部署环境相关的 HTTP 选项。
 type Options struct {
-	Domain     string // 非空时 WebSocket 只接受来自 https://<Domain> 的请求
-	TrustProxy bool   // 位于可信反向代理之后时，客户端地址取 X-Forwarded-For 的第一项
+	Domain      string   // 非空时作为默认允许的 https://<Domain> 来源
+	CORSOrigins []string // 非空时显式允许这些跨域前端 Origin
+	TrustProxy  bool     // 位于可信反向代理之后时，客户端地址取 X-Forwarded-For 的第一项
 }
 
-func New(hub *signal.Hub, static fs.FS, limits signal.Limits, opts Options, log *slog.Logger) http.Handler {
+type roomSummaryResponse struct {
+	Room             string `json:"room"`
+	Exists           bool   `json:"exists"`
+	ParticipantCount int    `json:"participantCount"`
+	MaxRoomSize      int    `json:"maxRoomSize"`
+	Full             bool   `json:"full"`
+}
+
+func New(hub *signal.Hub, rooms *room.Registry, limits signal.Limits, opts Options, log *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
-	mux.Handle("GET /ws", signal.WSHandler(hub, limits, clientIP(opts.TrustProxy), checkOrigin(opts.Domain), log))
-	mux.Handle("GET /", staticHandler(static))
-	return mux
+	mux.HandleFunc("GET /api/rooms/{code}", func(w http.ResponseWriter, r *http.Request) {
+		code, err := signal.NormalizeRoom(r.PathValue("code"))
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error":   "invalid-room",
+				"message": err.Error(),
+			})
+			return
+		}
+		count, max, exists := rooms.Summary(code)
+		writeJSON(w, http.StatusOK, roomSummaryResponse{
+			Room:             code,
+			Exists:           exists,
+			ParticipantCount: count,
+			MaxRoomSize:      max,
+			Full:             count >= max,
+		})
+	})
+	mux.Handle("GET /ws", signal.WSHandler(hub, limits, clientIP(opts.TrustProxy), checkOrigin(opts), log))
+	return withCORS(mux, opts)
 }
 
-// staticHandler 提供前端文件；前端按路径区分首页与邀请页，未命中的路径或目录回退到入口文件。
-func staticHandler(static fs.FS) http.Handler {
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func withCORS(next http.Handler, opts Options) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-		if info, err := fs.Stat(static, name); err != nil || info.IsDir() {
-			name = "index.html"
+		if origin := r.Header.Get("Origin"); origin != "" {
+			if len(opts.CORSOrigins) == 0 && opts.Domain == "" {
+				w.Header().Set("Access-Control-Allow-Origin", "*")
+			} else if isAllowedOrigin(origin, opts) {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Set("Vary", "Origin")
+			}
+			w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 		}
-		if name == "index.html" {
-			w.Header().Set("Cache-Control", "no-cache")
-		} else {
-			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
 		}
-		http.ServeFileFS(w, r, static, name)
+		next.ServeHTTP(w, r)
 	})
 }
 
@@ -59,10 +96,18 @@ func clientIP(trustProxy bool) func(*http.Request) string {
 	}
 }
 
-func checkOrigin(domain string) func(*http.Request) bool {
-	if domain == "" {
-		return func(*http.Request) bool { return true }
+func isAllowedOrigin(origin string, opts Options) bool {
+	if len(opts.CORSOrigins) > 0 {
+		return slices.Contains(opts.CORSOrigins, origin)
 	}
-	allowed := "https://" + domain
-	return func(r *http.Request) bool { return r.Header.Get("Origin") == allowed }
+	if opts.Domain == "" {
+		return true
+	}
+	return origin == "https://"+opts.Domain
+}
+
+func checkOrigin(opts Options) func(*http.Request) bool {
+	return func(r *http.Request) bool {
+		return isAllowedOrigin(r.Header.Get("Origin"), opts)
+	}
 }

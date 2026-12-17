@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestResolveTLS(t *testing.T) {
 	cases := []struct {
@@ -24,13 +27,18 @@ func TestResolveTLS(t *testing.T) {
 	}
 }
 
-func TestLoadDefaults(t *testing.T) {
+func TestLoadDefaultsAndCORS(t *testing.T) {
+	t.Setenv("VOICEBOX_CORS_ORIGINS", " https://app.example.com , http://localhost:5173 , ")
 	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if c.TLS != TLSAuto || c.UDPPort != 8443 || c.MaxRoomSize != 8 || c.MaxRooms != 100 || c.JoinRate != 10 {
 		t.Fatalf("unexpected defaults: %+v", c)
+	}
+	wantOrigins := []string{"https://app.example.com", "http://localhost:5173"}
+	if !slices.Equal(c.CORSOrigins, wantOrigins) {
+		t.Fatalf("CORSOrigins = %v, want %v", c.CORSOrigins, wantOrigins)
 	}
 }
 

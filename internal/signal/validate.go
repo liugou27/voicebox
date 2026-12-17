@@ -4,6 +4,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -30,6 +31,24 @@ func NormalizeNick(s string) (string, error) {
 		return "", errors.New("nick 须为 1–24 个字符")
 	}
 	return s, nil
+}
+
+// NormalizeChat 保留换行、过滤其他控制字符并限制为 1–500 个字符。
+func NormalizeChat(s string) (string, error) {
+	cleaned := strings.Map(func(r rune) rune {
+		if r == '\n' {
+			return r
+		}
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
+	cleaned = strings.TrimSpace(cleaned)
+	if n := utf8.RuneCountInString(cleaned); n < 1 || n > 500 {
+		return "", errors.New("chat 须为 1–500 个字符")
+	}
+	return cleaned, nil
 }
 
 func ValidSession(s string) bool { return sessionRe.MatchString(s) }

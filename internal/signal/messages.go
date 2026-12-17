@@ -1,6 +1,8 @@
 // Package signal 定义信令消息，并由 Hub 把 WebSocket 消息转成房间与 SFU 操作。
 package signal
 
+import "voicebox/internal/room"
+
 // 客户端 → 服务端与服务端 → 客户端的消息类型。
 const (
 	TypeJoin              = "join"
@@ -9,12 +11,14 @@ const (
 	TypeMute              = "mute"
 	TypeDeafen            = "deafen"
 	TypeKick              = "kick"
+	TypeChat              = "chat"
 	TypePing              = "ping"
 	TypeJoined            = "joined"
 	TypeParticipantJoined = "participant-joined"
 	TypeParticipantLeft   = "participant-left"
 	TypeParticipantUpdate = "participant-update"
 	TypeHostChanged       = "host-changed"
+	TypeChatHistory       = "chat-history"
 	TypeKicked            = "kicked"
 	TypeError             = "error"
 	TypePong              = "pong"
@@ -63,6 +67,7 @@ type InMessage struct {
 	SDP     string `json:"sdp"`
 	On      *bool  `json:"on"`
 	ID      string `json:"id"`
+	Text    string `json:"text"`
 }
 
 // OutMessage 由全部服务端消息类型实现。
@@ -99,6 +104,20 @@ type HostChanged struct {
 	Host string `json:"host"`
 }
 
+type Chat struct {
+	Type       string `json:"type"`
+	ID         string `json:"id"`
+	SenderID   string `json:"senderId"`
+	SenderNick string `json:"senderNick"`
+	Text       string `json:"text"`
+	TS         int64  `json:"ts"`
+}
+
+type ChatHistory struct {
+	Type     string           `json:"type"`
+	Messages []room.ChatEntry `json:"messages"`
+}
+
 // SDP 用于 offer 与 answer 两种消息。
 type SDP struct {
 	Type string `json:"type"`
@@ -125,6 +144,8 @@ func (ParticipantJoined) outMessage() {}
 func (ParticipantLeft) outMessage()   {}
 func (ParticipantUpdate) outMessage() {}
 func (HostChanged) outMessage()       {}
+func (Chat) outMessage()              {}
+func (ChatHistory) outMessage()       {}
 func (SDP) outMessage()               {}
 func (Kicked) outMessage()            {}
 func (Error) outMessage()             {}
@@ -148,6 +169,21 @@ func NewParticipantUpdate(p Participant) *ParticipantUpdate {
 }
 
 func NewHostChanged(host string) *HostChanged { return &HostChanged{TypeHostChanged, host} }
+
+func NewChat(entry room.ChatEntry) *Chat {
+	return &Chat{
+		Type:       TypeChat,
+		ID:         entry.ID,
+		SenderID:   entry.SenderID,
+		SenderNick: entry.SenderNick,
+		Text:       entry.Text,
+		TS:         entry.TS,
+	}
+}
+
+func NewChatHistory(msgs []room.ChatEntry) *ChatHistory {
+	return &ChatHistory{Type: TypeChatHistory, Messages: msgs}
+}
 
 func NewOffer(sdp string) *SDP { return &SDP{TypeOffer, sdp} }
 
