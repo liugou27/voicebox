@@ -1,0 +1,29 @@
+docs/superpowers/specs/2026-12-17-voicebox-design.md
+  s_f9f57829994c56::t_5a361b84719807 305
+  s_f9f57829994c56::t_6e9c3d709463ee 251-252
+  s_f9f57829994c56::t_4966cb141cf7d2 238-239
+  s_f9f57829994c56::t_cc9db6125f8e24 332
+  s_f9f57829994c56::t_6850aeb6d04056 63
+  s_f9f57829994c56::t_db43d80a207f5e 189
+  s_f9f57829994c56::t_603668bd7e0a83 334
+  s_f9f57829994c56::t_6a9ac7f7a8adf8 103
+  s_f9f57829994c56::t_bfb0fbac73c12d 176
+  s_f9f57829994c56::t_08d17fc228ab77 206
+  s_f9f57829994c56::t_44349322431c96 75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "152071287669a74c50b669f3568393f8f2a32591",
+  "prompts": {},
+  "sessions": {
+    "s_f9f57829994c56": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "sess_794c80ce-8cc8-4d3b-a962-afffc13beb0f",
+        "model": "unknown"
+      },
+      "human_author": "liufeng <liufeng@dtstack.com>"
+    }
+  }
+}
