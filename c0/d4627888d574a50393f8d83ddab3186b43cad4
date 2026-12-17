@@ -1,0 +1,18 @@
+internal/signal/messages.go
+  h_b44a35f6a1bc8a 1-160
+internal/signal/messages_test.go
+  h_b44a35f6a1bc8a 1-53
+internal/signal/validate.go
+  h_b44a35f6a1bc8a 1-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c0d4627888d574a50393f8d83ddab3186b43cad4",
+  "prompts": {},
+  "humans": {
+    "h_b44a35f6a1bc8a": {
+      "author": "liufeng <liufeng@dtstack.com>"
+    }
+  }
+}
