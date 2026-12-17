@@ -1,0 +1,14 @@
+docs/superpowers/specs/2026-12-17-voicebox-design.md
+  h_b44a35f6a1bc8a 19,63,65,67-68,75-76,85,87-88,91,98-105,122,128,132,141,143-144,152,176,189-192,196,200,206-207,226,246-252,254,259-260,264,266,273,275-276,285,287,289-292,300,307,316-318,329-331,337,342
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b09ad6b7702e20aa9390b6373516dd2fcbefbdb8",
+  "prompts": {},
+  "humans": {
+    "h_b44a35f6a1bc8a": {
+      "author": "liufeng <liufeng@dtstack.com>"
+    }
+  }
+}
