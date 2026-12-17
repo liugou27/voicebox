@@ -1,0 +1,20 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: #e8eaed;
+  background: #14161a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+button, input, select { font: inherit; color: inherit; }
+button { padding: 8px 14px; border-radius: 8px; border: 1px solid #3a3f47; background: #1f2329; cursor: pointer; }
+button:hover { background: #2a2f37; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: #2f6fed; border-color: #2f6fed; color: #fff; }
+button.danger { color: #ff7b72; }
+button.on { background: #2f6fed; border-color: #2f6fed; color: #fff; }
+input, select { padding: 8px 10px; border-radius: 8px; border: 1px solid #3a3f47; background: #1f2329; }
+.page { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.error { color: #ff7b72; }
+.muted { color: #9aa0a6; }
