@@ -1,0 +1,16 @@
+internal/room/room.go
+  h_b44a35f6a1bc8a 1-222
+internal/room/room_test.go
+  h_b44a35f6a1bc8a 1-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ddb344557e4bd21625aa2cd0fce82a6be302257a",
+  "prompts": {},
+  "humans": {
+    "h_b44a35f6a1bc8a": {
+      "author": "liufeng <liufeng@dtstack.com>"
+    }
+  }
+}
