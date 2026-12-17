@@ -1,0 +1,32 @@
+.gitignore
+  h_b44a35f6a1bc8a 1
+go.mod
+  h_b44a35f6a1bc8a 7
+go.sum
+  h_b44a35f6a1bc8a 3-4
+internal/httpapi/server.go
+  h_b44a35f6a1bc8a 1-68
+internal/httpapi/server_test.go
+  h_b44a35f6a1bc8a 1-80
+internal/signal/hub.go
+  h_b44a35f6a1bc8a 1-459
+internal/signal/hub_test.go
+  h_b44a35f6a1bc8a 1-298
+internal/signal/limiter.go
+  h_b44a35f6a1bc8a 1-46
+internal/signal/ws.go
+  h_b44a35f6a1bc8a 1-123
+internal/signal/ws_test.go
+  h_b44a35f6a1bc8a 1-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4f56bc0c899c7dc3af0082974072e748238e88ad",
+  "prompts": {},
+  "humans": {
+    "h_b44a35f6a1bc8a": {
+      "author": "liufeng <liufeng@dtstack.com>"
+    }
+  }
+}
