@@ -1,0 +1,36 @@
+go.mod
+  h_b44a35f6a1bc8a 4-28
+go.sum
+  h_b44a35f6a1bc8a 1-44
+internal/sfu/engine.go
+  h_b44a35f6a1bc8a 1-332
+internal/sfu/engine_test.go
+  h_b44a35f6a1bc8a 1-130
+internal/sfu/fake_pc_test.go
+  h_b44a35f6a1bc8a 1-186
+internal/sfu/forwarder.go
+  h_b44a35f6a1bc8a 1-77
+internal/sfu/forwarder_test.go
+  h_b44a35f6a1bc8a 1-95
+internal/sfu/pcconn.go
+  h_b44a35f6a1bc8a 1-29
+internal/sfu/peer.go
+  h_b44a35f6a1bc8a 1-205
+internal/sfu/peer_test.go
+  h_b44a35f6a1bc8a 1-77
+internal/sfu/pion.go
+  h_b44a35f6a1bc8a 1-89
+internal/sfu/pion_test.go
+  h_b44a35f6a1bc8a 1-311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "15d25c703e41a0abc5632ada579e36a84ba6de97",
+  "prompts": {},
+  "humans": {
+    "h_b44a35f6a1bc8a": {
+      "author": "liufeng <liufeng@dtstack.com>"
+    }
+  }
+}
