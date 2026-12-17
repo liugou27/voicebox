@@ -1,6 +1,6 @@
 # voicebox 设计文档
 
-开黑语音房：浏览器客户端 + 单个 Go 服务端（信令 + SFU 媒体转发）。本文描述 v1。
+开黑语音房：前后端分离架构——独立 Web 前端（Vue 3 + Tailwind CSS） + 纯 Go 后端服务（REST API + WSS 信令 + SFU 媒体转发）。本文描述 v2（前后端分离与电竞界面重构版）。
 
 ## 1. 目标与验收
 
@@ -14,40 +14,38 @@
 2. 一方短暂断网后自动重连，另一方在 15 s 内恢复收听。
 3. 房主踢人后，被踢者 3 s 内离房且不再收到媒体。
 4. 单元测试、集成测试、浏览器 E2E 全部通过。
-5. 单个二进制在一台 2 核 2 GB 云主机上以 HTTPS 运行。
+5. 前端（静态 SPA，可独立托管于 Nginx / CDN）与 Go 后端（`/api/*`、`/ws`、`/healthz` + `UDP` 媒体）独立构建与部署。
 
-**v1 功能**：邀请链接进房、昵称、语音激活（自由麦 + 灵敏度门限）、按住说话、静音、拒听、设备选择、单人音量、说话指示、进退房提示音、房主踢人与静音他人、断线重连、仅收听模式（支持中途开麦）。
+**核心功能**：邀请链接进房、进房前房间人数预览与麦克风试音、昵称、自由麦、语音激活（实时声浪条 + 灵敏度门限）、自定义按键按住说话、静音、拒听（联动闭麦且服务端停发）、输入/输出设备选择、单人音量记忆、说话光环指示、实时延迟与丢包监控、房间内文字聊天、进退房提示音、房主踢人与静音他人、断线重连、仅收听模式（支持中途开麦）。
 
 ## 2. 架构
 
 ```
-        HTTPS 页面 + WSS 信令                UDP · SRTP 音频
-浏览器 A ───────────────────┐              ┌────────────────── 浏览器 B
-浏览器 C ───────────────────┤  Go voicebox ├────────────────── 浏览器 D
-                            │ 信令·房间·转发│
-                            └──────────────┘
+   静态页面（Nginx / CDN / Vite）          HTTPS REST + WSS 信令           UDP · SRTP 音频
+浏览器 ──────────────────────────▶ 前端静态资源       Go voicebox ◀───────── 浏览器 A/B/C/D
+                                 (或反代 /api /ws)   REST·信令·SFU
 ```
 
-1. 单个 Go 二进制 `voicebox`（模块名 `voicebox`），前端构建产物经 `go:embed` 打入二进制。
+1. **前后端彻底分离**：Go 二进制 `voicebox`（模块名 `voicebox`）不再嵌入静态资源，只提供 `/healthz`、`/api/*` 与 `/ws` 信令以及 SFU 媒体转发；前端 `web/` 独立构建部署（生产由 Nginx 托管静态资源并反代 `/api` 与 `/ws`，或通过 `VOICEBOX_CORS_ORIGINS` 跨站直连）。
 2. 媒体拓扑为 SFU：每个浏览器与服务器建立 1 条 PeerConnection，上行自己的麦克风音轨，下行其他成员的音轨。服务器不解码，原样转发 RTP。
-3. 端口：443/tcp（HTTPS 页面 + WSS 信令）、80/tcp（ACME 验证与 HTTPS 跳转）、`VOICEBOX_UDP_PORT`/udp（全部媒体经 UDPMux 共用一个端口）。
-4. 状态全部在内存：房间为空即删除，无数据库。
+3. 端口：后端 HTTP/WSS 监听 `VOICEBOX_LISTEN`（独立部署时常用 `:8080` 或 `:443`）、媒体 `VOICEBOX_UDP_PORT`/udp（全部媒体经 UDPMux 共用一个端口）。
+4. 状态全部在内存（含每房最近 50 条文字聊天记录）：房间为空即删除，无数据库。
 
-**技术栈**：Go 1.27、pion/webrtc v4、gorilla/websocket、`golang.org/x/crypto/acme/autocert`、`log/slog`；前端 Vue 3 + TypeScript + Vite；E2E 用 Playwright。
+**技术栈**：Go 1.27、pion/webrtc v4、gorilla/websocket、`golang.org/x/crypto/acme/autocert`、`log/slog`；前端 Vue 3 + TypeScript + Vite + Tailwind CSS + Lucide Icons；E2E 用 Playwright。
 
 ## 3. 服务端
 
 ### 3.1 目录
 
 ```
-cmd/voicebox/main.go   配置、日志、HTTP 服务启动
-internal/config/       环境变量配置
-internal/room/         房间与成员的纯逻辑
+cmd/voicebox/main.go   配置、日志、API/WS/TLS 服务启动
+internal/config/       环境变量配置（含 CORS 与 TLS 模式）
+internal/room/         房间、成员与房间内瞬时聊天记录纯逻辑
 internal/sfu/          PeerConnection 生命周期、音轨转发、协商队列
-internal/signal/       信令消息、Hub、WebSocket 会话
-internal/httpapi/      路由：静态页面、/healthz、/ws
-web/                   前端源码；embed.go 将 dist/ 嵌入
-deploy/                Dockerfile、docker-compose.yml
+internal/signal/       信令消息、Hub、WebSocket 会话、限流
+internal/httpapi/      纯后端路由：/healthz、/api/rooms/{code}、/ws、CORS 中间件
+web/                   独立前端源码（Vue 3 + Tailwind CSS + Vite + E2E）
+deploy/                Dockerfile.backend、Dockerfile.frontend、nginx.conf、docker-compose.yml
 ```
 
 ### 3.2 room
@@ -66,6 +64,9 @@ func (r *Registry) Join(roomID, sessionID string, p Participant) (room *Room, re
 func (r *Registry) Leave(roomID, id string) (room *Room, err error)
 func (r *Registry) SetMuted(roomID, id string, muted bool) (*Room, error)
 func (r *Registry) SetDeafened(roomID, id string, deafened bool) (*Room, error)
+func (r *Registry) Summary(roomID string) (count int, exists bool)
+func (r *Registry) AppendChat(roomID string, msg ChatEntry) error
+func (r *Room) ChatHistory() []ChatEntry
 func (r *Room) HostID() string
 func (r *Room) Participants() []Participant
 ```
@@ -124,9 +125,10 @@ Hub 按消息调用 `room` 与 `sfu.Engine`，把房间事件推给相关 Sessio
 
 ### 3.5 httpapi
 
-- `GET /`、`GET /r/{code}` 与静态资源来自嵌入的前端产物；未匹配的路径回退到 `index.html`。
-- `GET /healthz` 返回 200。
-- `GET /ws` 升级为 WebSocket；配置 `VOICEBOX_DOMAIN` 时 `CheckOrigin` 只放行对应 Origin。
+- `GET /healthz` 返回 `200`（`{"status":"ok"}`）。
+- `GET /api/rooms/{code}` 校验房间码并返回房间预览（`room`、`exists`、`participantCount`、`maxRoomSize`、`full`）。
+- `GET /ws` 升级为 WebSocket；按 `VOICEBOX_CORS_ORIGINS` 或 `VOICEBOX_DOMAIN` 校验 `Origin`。
+- CORS 中间件为 `/api/*` 与 `/healthz` 响应 `Access-Control-Allow-Origin` 与 `OPTIONS` 预检，支持前端独立域名或 Vite 开发服务器直连。
 
 ## 4. 信令协议
 
@@ -144,6 +146,7 @@ WebSocket + JSON 扁平对象，`type` 字段区分。双方都在 ICE 收集完
 | `mute` | `on`，可选 `id` | 省略 `id` 表示自己；带 `id` 为房主软静音他人（对方可再手动开麦） |
 | `deafen` | `on` | 自己拒听；开启时服务端与前端联动将本人置为静音 |
 | `kick` | `id` | 房主操作 |
+| `chat` | `text` | 发送房间文字聊天（1–500 字符） |
 | `ping` | 无 | 心跳 |
 
 服务端 → 客户端：
@@ -155,6 +158,8 @@ WebSocket + JSON 扁平对象，`type` 字段区分。双方都在 ICE 收集完
 | `participant-left` | `id` | |
 | `participant-update` | `id`, `muted`, `deafened` | 发给全体 |
 | `host-changed` | `host` | |
+| `chat` | `id`, `senderId`, `senderNick`, `text`, `ts` | 广播房间文字消息 |
+| `chat-history` | `messages` | 入房时若存在近期聊天则下发（最多 50 条） |
 | `offer` | `sdp` | 服务器发起的订阅协商 |
 | `answer` | `sdp` | 回复客户端的发布 offer |
 | `kicked` | `reason` | 随后以 4003 关闭连接 |
@@ -219,13 +224,15 @@ WebSocket + JSON 扁平对象，`type` 字段区分。双方都在 ICE 收集完
 
 ## 5. 前端
 
-Vue 3 + TypeScript + Vite，构建产物输出到 `web/dist/`。不使用 vue-router，按 `location.pathname` 解析 `/` 与 `/r/{code}`。
+Vue 3 + TypeScript + Vite + Tailwind CSS + Lucide Icons，独立构建产物输出到 `web/dist/`；支持 `VITE_API_BASE` 与 `VITE_WS_URL` 指向独立后端地址（默认同源 `/api` 与 `/ws`，由 Vite 开发代理或 Nginx 反代转发）。不使用 vue-router，按 `location.pathname` 解析 `/` 与 `/r/{code}`。
 
 ### 5.1 页面
 
-1. 首页 `/`：昵称输入；「创建房间」生成 10 位房间码并跳转 `/r/{code}`；或输入房间码加入。
-2. `/r/{code}`：显示房间码与昵称输入，点击「加入」进入房间页。
-3. 房间页：成员卡片（昵称、说话高亮、静音与拒听图标、单人音量、房主可踢人与静音他人）；底部操作栏（麦克风开关、拒听、语音模式［自由麦 / 语音激活与灵敏度滑块 / 按住说话按键］、设备选择、复制邀请链接、退出）。
+1. 大厅页 `/` 与 `/r/{code}`：昵称输入、房间码生成/粘贴、实时查询 `GET /api/rooms/{code}` 显示在线人数与满员状态；进房前麦克风设备选择与实时声浪试音条、语音模式预设（自由麦 / 语音激活 / 按住说话）及仅收听开关。
+2. 房间页（Discord / KOOK 风格暗色界面）：
+   - 顶栏：房间号、在线人数徽章、连接状态与基于 `pc.getStats()` 的实时网络遥测（RTT 延迟 ms、丢包率、下行/上行码率）、复制邀请链接、聊天面板开关、设置弹窗、退出。
+   - 主区：成员卡片网格（彩色头像 + 说话绿色光环动效、房主皇冠/静音/拒听标识、单人音量滑块 0–200% 且记忆偏好、房主踢人与静音他人）与可收起右侧文字聊天栏（含系统进出提示与文字消息）。
+   - 底部控制坞：麦克风开关、拒听开关、语音模式切换、VAD 实时声浪条与阈值线、可自定义按住说话快捷键、设备快捷选择与提示音开关。
 
 ### 5.2 会话接口
 
@@ -276,7 +283,8 @@ v1 只有 `SfuSession` 一个实现。
 
 | 环境变量 | 默认值 | 说明 |
 |---|---|---|
-| `VOICEBOX_DOMAIN` | 空 | 公网域名；用于 ACME 证书与 WebSocket Origin 校验 |
+| `VOICEBOX_DOMAIN` | 空 | 公网域名；用于 ACME 证书与默认 Origin 校验 |
+| `VOICEBOX_CORS_ORIGINS` | 空 | 允许跨域的前端 Origin 列表（逗号分隔，如 `https://app.example.com,http://localhost:5173`）；优先于 `VOICEBOX_DOMAIN` |
 | `VOICEBOX_TLS` | `auto` | TLS 模式：`auto`（自动选择证书/ACME/HTTP）、`cert`（指定证书）、`acme`（ACME 签发）、`off`（明文 HTTP，保留 Origin 校验用于反代后） |
 | `VOICEBOX_ACME_EMAIL` | 空 | ACME 账户邮箱 |
 | `VOICEBOX_ACME_CACHE_DIR` | `/var/lib/voicebox/certs` | `autocert.DirCache` 证书缓存目录，容器部署须持久化挂载 |
@@ -340,13 +348,14 @@ TLS 模式（默认 `VOICEBOX_TLS=auto`）：
 
 ## 9. 部署
 
-1. 构建：`make build` 先构建前端再 `go build`，产出单个二进制。`deploy/Dockerfile` 为多阶段构建：Node 构建前端，Go 构建服务端，运行镜像只含二进制。
-2. 运行：`deploy/docker-compose.yml`（建议使用 `network_mode: host` 避免 `docker-proxy` 在大并发 UDP 下丢包，并挂载 `VOICEBOX_ACME_CACHE_DIR` 持久化证书），或直接运行 `./voicebox`。日志输出到 stdout，`/healthz` 供探活。
-3. 网络：域名 A 记录指向服务器；安全组开放 80/tcp、443/tcp 与 `VOICEBOX_UDP_PORT`/udp。
-4. 云主机：公网 IP 不在网卡上时设置 `VOICEBOX_NAT_1TO1_IP`。
-5. 备案：域名指向境内服务器时 HTTPS 域名需完成 ICP 备案；部署在香港或其他地区时媒体多一跳，约增加 40–80 ms。
-6. 规格：2 核 2 GB，按流量计费并设置带宽上限。200 人同时在线（5 人一房）时服务器出口约 29 Mbps。
-7. 升级：重启会断开全部房间，客户端依据 1001 带随机抖动自动重连回原房间。
+1. 后端构建：`make build-backend`（纯 `go build ./cmd/voicebox` 产出 `bin/voicebox`，不依赖 Node/前端）。`deploy/Dockerfile.backend` 构建纯后端镜像。
+2. 前端构建：`make build-frontend` 构建 `web/dist/`。`deploy/Dockerfile.frontend` 使用 Nginx 托管静态资源并按 [nginx.conf](deploy/nginx.conf) 将 `/api`、`/ws`、`/healthz` 反代至后端（也可直接托管至 CDN 并配置 `VOICEBOX_CORS_ORIGINS`）。
+3. 编排运行：`deploy/docker-compose.yml` 包含 `backend`（`network_mode: host` 避开 `docker-proxy` UDP 损耗并保留真实客户端 IP）与 `frontend`（Nginx 静态与反代）。
+4. 网络：域名 A 记录指向服务器；安全组开放 HTTP/HTTPS 端口与 `VOICEBOX_UDP_PORT`/udp。
+5. 云主机：公网 IP 不在网卡上时设置 `VOICEBOX_NAT_1TO1_IP`。
+6. 备案：域名指向境内服务器时 HTTPS 域名需完成 ICP 备案；部署在香港或其他地区时媒体多一跳，约增加 40–80 ms。
+7. 规格：2 核 2 GB，按流量计费并设置带宽上限。200 人同时在线（5 人一房）时服务器出口约 29 Mbps。
+8. 升级：后端重启会断开全部房间，客户端依据 1001 带随机抖动自动重连回原房间；纯前端界面发版只需更新静态容器/CDN，不中断语音。
 
 ## 10. 扩展口子
 
