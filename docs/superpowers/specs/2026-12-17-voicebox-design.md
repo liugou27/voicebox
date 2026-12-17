@@ -110,6 +110,7 @@ func New(cfg Config, onClosed func(roomID, peerID string)) (Engine, error)
 type Session interface {
     Send(msg OutMessage)
     Close(code int, reason string)
+    RemoteIP() string
 }
 
 type Hub struct{ /* rooms, engine, sessions */ }
@@ -177,7 +178,7 @@ WebSocket + JSON 扁平对象，`type` 字段区分。双方都在 ICE 收集完
 
 ### 4.3 字段规则
 
-- `room`：`^[A-Z2-7]{10}$`，服务端转大写后匹配。
+- `room`：`^[A-HJ-KM-NP-Z2-7]{10}$`（字母不含 I、L、O、U，数字 2–7），服务端转大写后匹配。
 - `nick`：去除首尾空白与控制字符后为 1–24 个字符。
 - `session`：UUID，由客户端生成并保存在 `sessionStorage`。
 - 成员 `id`：服务端生成的 8 位 `[a-z0-9]` 串，房间内唯一。
@@ -210,6 +211,7 @@ WebSocket + JSON 扁平对象，`type` 字段区分。双方都在 ICE 收集完
 | code | 含义 | 客户端行为 |
 |---|---|---|
 | 1001 | 服务器关闭或心跳超时 | 自动重连 |
+| 1008 | 入房频率超过单 IP 限流 | 显示连接已断开，不自动重连 |
 | 4000 | 媒体连接失败或协商等待 answer 超时 | 自动重连 |
 | 4008 | 加入后 30 s 内未完成发布协商 | 自动重连 |
 | 4003 | 被房主移出（先收到 `kicked`） | 停留在已移出页面 |
@@ -237,6 +239,8 @@ interface RoomSession {
   muteOther(id: string, on: boolean): void
   /** 仅收听成员中途开麦：接入麦克风轨、改为 sendrecv 并发起重协商。 */
   startMicrophone(track: MediaStreamTrack): Promise<void>
+  /** 更换麦克风设备：只替换发送轨，不触发协商。 */
+  replaceMicTrack(track: MediaStreamTrack): Promise<void>
   on(event: 'participants' | 'track' | 'state', cb: (payload: unknown) => void): () => void
 }
 ```
