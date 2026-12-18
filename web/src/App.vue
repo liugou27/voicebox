@@ -60,19 +60,17 @@ async function join(req: JoinSubmitPayload) {
 </script>
 
 <template>
-  <main class="min-h-screen bg-[radial-gradient(ellipse_at_top,_rgba(79,70,229,0.14),_transparent_55%)] px-4">
-    <RoomPage
-      v-if="active"
-      :session="active.session"
-      :debug="active.session"
-      :audio="active.audio"
-      :mic-track="active.micTrack"
-      :room="active.room"
-      :initial-mode="active.mode"
-      :initial-sensitivity="active.sensitivity"
-      :initial-cue-enabled="active.cueEnabled"
-      @leave="active = null"
-    />
-    <JoinPage v-else :code="roomCode" :external-error="joinError" @submit="join" />
-  </main>
+  <RoomPage
+    v-if="active"
+    :session="active.session"
+    :debug="active.session"
+    :audio="active.audio"
+    :mic-track="active.micTrack"
+    :room="active.room"
+    :initial-mode="active.mode"
+    :initial-sensitivity="active.sensitivity"
+    :initial-cue-enabled="active.cueEnabled"
+    @leave="active = null"
+  />
+  <JoinPage v-else :code="roomCode" :external-error="joinError" @submit="join" />
 </template>

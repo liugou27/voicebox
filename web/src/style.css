@@ -1,43 +1,501 @@
 @import "tailwindcss";
 
-:root {
-  color-scheme: dark;
+@theme static {
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* 专业音频设备深石墨层阶：机箱底 -> 凹槽仪表面 -> 模块表面 -> 抬升按键 */
+  --color-bg: #0c0d10;
+  --color-well: #111317;
+  --color-surface: #171a20;
+  --color-raised: #20242c;
+  --color-overlay: #272b35;
+
+  --color-line: rgb(255 255 255 / 7%);
+  --color-line-strong: rgb(255 255 255 / 13%);
+  --color-recess: rgb(0 0 0 / 55%);
+
+  --color-ink: #edf0f5;
+  --color-ink-2: #9ca3b0;
+  --color-ink-3: #6c7382;
+  --color-ink-off: #4a505c;
+
+  /* 高对比单色硬件主交互，彻底摒弃 AI 蓝紫 */
+  --color-accent: #f0f2f6;
+  --color-accent-hover: #ffffff;
+  --color-accent-ink: #0c0d10;
+  --color-accent-soft: rgb(240 242 246 / 10%);
+  --color-accent-text: #d8dde6;
+
+  /* 功能信号色：说话=磷光绿，门限/重连=琥珀，静音/踢出/过载=信号红 */
+  --color-speak: #28d170;
+  --color-speak-text: #45e688;
+  --color-speak-soft: rgb(40 209 112 / 11%);
+  --color-danger: #ef535b;
+  --color-danger-soft: rgb(239 83 91 / 14%);
+  --color-warn: #efb034;
+  --color-warn-soft: rgb(239 176 52 / 13%);
 }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background-color: #0b0d12;
-  color: #e6e9ef;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
-
-@keyframes speaking-pulse {
-  0%, 100% {
-    box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.9), 0 0 18px rgba(16, 185, 129, 0.45);
+@layer base {
+  :root {
+    color-scheme: dark;
   }
-  50% {
-    box-shadow: 0 0 0 3px rgba(52, 211, 153, 1), 0 0 26px rgba(16, 185, 129, 0.7);
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background-color: var(--color-ink);
+    color: var(--color-bg);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent-text);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 14%) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: rgb(255 255 255 / 14%);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(255 255 255 / 24%);
   }
 }
 
-.speaking-ring {
-  animation: speaking-pulse 1.4s ease-in-out infinite;
+@layer components {
+  /* 模块容器：清晰单层边界 + 顶部 1px 金属倒角高光 */
+  .hw-panel {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 4.5%);
+  }
+  .hw-well {
+    background-color: var(--color-well);
+    border: 1px solid var(--color-line);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 32%);
+  }
+
+  /* 硬件键帽提示 */
+  .kbd-cap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 5px;
+    background-color: var(--color-well);
+    border: 1px solid var(--color-line-strong);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 50%);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--color-ink-2);
+  }
+
+  /* 按钮：单色高对比实体键 + 二级金属键 */
+  .btn {
+    display: inline-flex;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0 13px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    user-select: none;
+    transition:
+      background-color 0.14s ease-out,
+      border-color 0.14s ease-out,
+      color 0.14s ease-out,
+      transform 0.06s ease-out,
+      opacity 0.14s ease-out;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    opacity: 0.36;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background-color: var(--color-accent);
+    color: var(--color-accent-ink);
+    border: 1px solid rgb(255 255 255 / 40%);
+    font-weight: 600;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--color-accent-hover);
+  }
+  .btn-secondary {
+    background-color: var(--color-raised);
+    color: var(--color-ink);
+    border: 1px solid var(--color-line-strong);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-overlay);
+    border-color: rgb(255 255 255 / 20%);
+  }
+  .btn-ghost {
+    background-color: transparent;
+    color: var(--color-ink-2);
+    border: 1px solid transparent;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background-color: rgb(255 255 255 / 6%);
+    color: var(--color-ink);
+  }
+  .btn-danger {
+    background-color: var(--color-danger-soft);
+    color: var(--color-danger);
+    border: 1px solid rgb(239 83 91 / 32%);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background-color: rgb(239 83 91 / 22%);
+  }
+  .btn-signal {
+    background-color: var(--color-speak-soft);
+    color: var(--color-speak-text);
+    border: 1px solid rgb(40 209 112 / 34%);
+  }
+  .btn-signal:hover:not(:disabled) {
+    background-color: rgb(40 209 112 / 18%);
+  }
+  .btn-sm {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+  .btn-lg {
+    height: 42px;
+    padding: 0 18px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  /* 图标按钮 */
+  .icon-btn {
+    display: inline-grid;
+    width: 30px;
+    height: 30px;
+    flex: none;
+    place-items: center;
+    border-radius: 6px;
+    color: var(--color-ink-2);
+    transition:
+      background-color 0.14s ease-out,
+      color 0.14s ease-out,
+      opacity 0.14s ease-out;
+  }
+  .icon-btn:hover:not(:disabled) {
+    background-color: rgb(255 255 255 / 8%);
+    color: var(--color-ink);
+  }
+  .icon-btn:disabled {
+    opacity: 0.32;
+    cursor: not-allowed;
+  }
+  .icon-btn-danger:hover:not(:disabled) {
+    background-color: var(--color-danger-soft);
+    color: var(--color-danger);
+  }
+  .icon-btn-sm {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+  }
+
+  /* 底部音频控制台按键 */
+  .deck-key {
+    display: inline-flex;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 11px;
+    border-radius: 7px;
+    background-color: var(--color-raised);
+    border: 1px solid var(--color-line-strong);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
+    color: var(--color-ink);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    user-select: none;
+    transition:
+      background-color 0.14s ease-out,
+      border-color 0.14s ease-out,
+      color 0.14s ease-out,
+      transform 0.06s ease-out,
+      opacity 0.14s ease-out;
+  }
+  .deck-key:hover:not(:disabled) {
+    background-color: var(--color-overlay);
+    border-color: rgb(255 255 255 / 20%);
+  }
+  .deck-key:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .deck-key:disabled {
+    opacity: 0.36;
+    cursor: not-allowed;
+  }
+  .deck-key-muted {
+    background-color: var(--color-danger);
+    border-color: rgb(255 255 255 / 20%);
+    color: #fff;
+  }
+  .deck-key-muted:hover:not(:disabled) {
+    background-color: #f4666d;
+    border-color: rgb(255 255 255 / 28%);
+  }
+  .deck-key-warn {
+    background-color: var(--color-warn-soft);
+    border-color: rgb(239 176 52 / 40%);
+    color: var(--color-warn);
+  }
+  .deck-key-warn:hover:not(:disabled) {
+    background-color: rgb(239 176 52 / 22%);
+  }
+  .deck-key-icon {
+    width: 34px;
+    padding: 0;
+  }
+
+  /* 凹槽输入框 */
+  .field {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 7px;
+    background-color: var(--color-well);
+    color: var(--color-ink);
+    border: 1px solid var(--color-line-strong);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 35%);
+    outline: none;
+    font-size: 13px;
+    transition:
+      border-color 0.14s ease-out,
+      box-shadow 0.14s ease-out;
+  }
+  .field::placeholder {
+    color: var(--color-ink-3);
+  }
+  .field:hover:not(:disabled) {
+    border-color: rgb(255 255 255 / 22%);
+  }
+  .field:focus,
+  .field:focus:hover {
+    border-color: var(--color-accent-text);
+    box-shadow:
+      inset 0 1px 2px rgb(0 0 0 / 35%),
+      0 0 0 2px rgb(240 242 246 / 14%);
+  }
+  .field:disabled {
+    opacity: 0.45;
+  }
+  select.field {
+    appearance: none;
+    padding-right: 32px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%239ca3b0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+  }
+
+  /* 机械拨动开关 */
+  .switch {
+    appearance: none;
+    position: relative;
+    width: 34px;
+    height: 18px;
+    flex: none;
+    margin: 0;
+    border-radius: 999px;
+    background-color: var(--color-well);
+    border: 1px solid var(--color-line-strong);
+    transition:
+      background-color 0.16s ease-out,
+      border-color 0.16s ease-out;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background-color: var(--color-ink-2);
+    transition:
+      transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 0.16s ease-out;
+  }
+  .switch:checked {
+    background-color: var(--color-speak);
+    border-color: rgb(40 209 112 / 60%);
+  }
+  .switch:checked::after {
+    background-color: #09180f;
+    transform: translateX(16px);
+  }
+  .switch:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* 分段翘板选择 */
+  .seg {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 8px;
+    background-color: var(--color-well);
+    border: 1px solid var(--color-line);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 32%);
+  }
+  .seg-item {
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-ink-3);
+    white-space: nowrap;
+    transition:
+      background-color 0.14s ease-out,
+      color 0.14s ease-out,
+      box-shadow 0.14s ease-out;
+  }
+  .seg-item:hover {
+    color: var(--color-ink-2);
+  }
+  .seg-item.is-on {
+    background-color: var(--color-raised);
+    color: var(--color-ink);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 7%),
+      0 1px 2px rgb(0 0 0 / 40%);
+  }
+
+  /* 推子滑杆 */
+  .range {
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(
+      to right,
+      var(--color-accent-text) var(--p, 0%),
+      rgb(255 255 255 / 11%) var(--p, 0%)
+    );
+    outline: none;
+  }
+  .range::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 16px;
+    border-radius: 3px;
+    background-color: var(--color-accent);
+    border: 1px solid rgb(0 0 0 / 45%);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 60%);
+    transition: transform 0.1s ease-out, background-color 0.12s ease-out;
+  }
+  .range:hover::-webkit-slider-thumb {
+    background-color: #fff;
+  }
+  .range:active::-webkit-slider-thumb {
+    transform: scale(1.1);
+  }
+  .range::-moz-range-thumb {
+    width: 12px;
+    height: 16px;
+    border-radius: 3px;
+    background-color: var(--color-accent);
+    border: 1px solid rgb(0 0 0 / 45%);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 60%);
+  }
+  .range:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px var(--color-accent-text);
+  }
+
+  /* 浮层 */
+  .toast {
+    border-radius: 7px;
+    background-color: var(--color-overlay);
+    border: 1px solid var(--color-line-strong);
+    padding: 7px 13px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-ink);
+    box-shadow: 0 10px 28px rgb(0 0 0 / 55%);
+  }
+  .modal-panel {
+    border-radius: 10px;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 5%),
+      0 24px 64px rgb(0 0 0 / 70%);
+  }
+
+  .animate-rise {
+    animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
 }
 
-/* 细滚动条样式 */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.45);
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,36 +1,33 @@
 <script setup lang="ts">
-import {
-  Check,
-  Copy,
-  Headphones,
-  HeadphoneOff,
-  LogOut,
-  MessageSquare,
-  Mic,
-  MicOff,
-  Settings,
-  Signal,
-  Users,
-} from 'lucide-vue-next'
+import { Check, Headphones, HeadphoneOff, Link2, LogOut, Mic, MicOff, Settings, UserPlus } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { AudioEngine, getMic, type Meter } from '../audio/AudioEngine'
 import { formatKeyCode, loadPrefs, savePrefs, type VoiceMode } from '../prefs'
 import type { Roster } from '../session/roster'
 import { extractStats, type StatsSample } from '../session/stats'
 import type { ChatMessage, NetStats, RoomSession, SessionDebug, SessionState } from '../session/types'
+import Avatar from '../ui/Avatar.vue'
+import LevelMeter from '../ui/LevelMeter.vue'
+import Segmented from '../ui/Segmented.vue'
 import ChatPanel from './ChatPanel.vue'
 import ParticipantCard from './ParticipantCard.vue'
 import SettingsModal from './SettingsModal.vue'
 
 const SELF = 'self'
+const WIDE_QUERY = '(min-width: 1024px)'
 const STATE_TEXT: Record<SessionState, string> = {
   idle: '',
   connecting: '正在建立信令与媒体通道…',
   connected: '',
   reconnecting: '网络波动，正在自动重连…',
-  disconnected: '连接已断开，请返回大厅或刷新重试',
+  disconnected: '连接已断开，请返回首页或刷新重试',
   left: '',
 }
+const MODE_OPTIONS: { value: VoiceMode; label: string }[] = [
+  { value: 'free', label: '自由麦' },
+  { value: 'vad', label: '语音激活' },
+  { value: 'ptt', label: '按住说话' },
+]
 
 const props = defineProps<{
   session: RoomSession
@@ -65,12 +62,16 @@ const copied = ref(false)
 const inputs = ref<MediaDeviceInfo[]>([])
 const outputs = ref<MediaDeviceInfo[]>([])
 const outputsSupported = ref(false)
-const showChat = ref(true)
 const showSettings = ref(false)
 const unreadChat = ref(0)
 const chatMessages = ref<ChatMessage[]>([])
 const netStats = ref<NetStats>({ rttMs: null, lossPct: null, kbpsIn: 0, kbpsOut: 0 })
 const toasts = ref<{ id: number; text: string }[]>([])
+
+// 宽屏：左侧语音主舞台 + 右侧伴随聊天栏；窄屏：单栏标签切换成员与聊天。
+const wide = ref(window.matchMedia(WIDE_QUERY).matches)
+const tab = ref<'members' | 'chat'>('members')
+const expandedId = ref<string | null>(null)
 
 let probe: Meter | null = null
 let probeTrack: MediaStreamTrack | null = null
@@ -81,6 +82,7 @@ let sysSeq = 0
 const offs: (() => void)[] = []
 
 const self = computed(() => roster.value?.self ?? '')
+const selfNick = computed(() => roster.value?.members.get(self.value)?.nick ?? '我')
 const isHost = computed(() => !!roster.value && roster.value.host === roster.value.self)
 const maxParticipants = computed(() => roster.value?.maxParticipants ?? 8)
 const members = computed(() =>
@@ -88,23 +90,50 @@ const members = computed(() =>
     (a, b) => Number(b.id === self.value) - Number(a.id === self.value),
   ),
 )
+const groupedRoom = computed(() => `${props.room.slice(0, 5)} ${props.room.slice(5)}`)
 const micOn = computed(() => !!mic.value && !selfMuted.value)
-const micText = computed(() => (!mic.value ? '开麦' : selfMuted.value ? '取消静音' : '静音'))
+const micText = computed(() => (!mic.value ? '开麦' : selfMuted.value ? '已静音' : '开麦中'))
 const stateText = computed(() => {
   if (state.value === 'disconnected' && leaveReason.value === 'rate-limited') {
     return '入房频率过高，请稍后再试'
   }
   return STATE_TEXT[state.value]
 })
-const selfLevelPct = computed(() => Math.min(100, Math.round((levels.value.get(SELF) ?? 0) * 450)))
-const thresholdPct = computed(() => Math.min(100, Math.round((sensitivity.value / 0.2) * 100)))
+const thresholdPct = computed(() => (mode.value === 'vad' ? sensitivity.value / 0.2 : undefined))
+const micHint = computed(() => {
+  if (!mic.value) return '仅收听中 · 点击右方按钮可随时开麦'
+  if (selfMuted.value) return '麦克风已静音'
+  if (selfDeafened.value) return '已拒听（联动闭麦）'
+  if (mode.value === 'ptt') return pttHeld.value ? '正在说话' : `按住 ${formatKeyCode(pttKey.value)} 说话`
+  if (mode.value === 'vad') return speaking.value.has(SELF) ? '正在说话' : '超过琥珀门限自动开麦'
+  return speaking.value.has(SELF) ? '正在说话' : '自由麦监听中'
+})
+const meterMuted = computed(() => !mic.value || selfMuted.value || selfDeafened.value)
+const tabOptions = computed(() => [
+  { value: 'members' as const, label: `成员 ${members.value.length}` },
+  { value: 'chat' as const, label: unreadChat.value > 0 ? `聊天 ${unreadChat.value}` : '聊天' },
+])
 const rttColor = computed(() => {
   const rtt = netStats.value.rttMs
-  if (rtt === null) return 'text-slate-400'
-  if (rtt < 80) return 'text-emerald-400'
-  if (rtt < 180) return 'text-amber-400'
-  return 'text-rose-400'
+  if (rtt === null) return 'text-ink-3'
+  if (rtt < 80) return 'text-speak-text'
+  if (rtt < 180) return 'text-warn'
+  return 'text-danger'
 })
+const stageContainerClass = computed(() => {
+  const count = members.value.length
+  return count <= 4 ? 'max-w-[920px]' : 'max-w-[1160px]'
+})
+const stageGridClass = computed(() => {
+  const count = members.value.length
+  if (count <= 4) return 'grid-cols-1 sm:grid-cols-2'
+  return 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'
+})
+
+function memberLevel(id: string): number {
+  if (id === self.value) return meterMuted.value ? 0 : (levels.value.get(SELF) ?? 0)
+  return levels.value.get(id) ?? 0
+}
 
 function pushToast(text: string) {
   const id = ++toastSeq
@@ -238,6 +267,10 @@ function onPeerVolume(id: string, nick: string, val: number) {
   savePrefs({ volumes: vols })
 }
 
+function toggleMember(id: string) {
+  expandedId.value = expandedId.value === id ? null : id
+}
+
 function isTyping(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null
   return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
@@ -266,13 +299,8 @@ function releasePtt() {
 async function copyInvite() {
   await navigator.clipboard.writeText(`${location.origin}/r/${props.room}`)
   copied.value = true
-  pushToast('邀请链接已复制到剪贴板')
+  pushToast('邀请链接已复制')
   window.setTimeout(() => (copied.value = false), 1500)
-}
-
-function toggleChat() {
-  showChat.value = !showChat.value
-  if (showChat.value) unreadChat.value = 0
 }
 
 function leave() {
@@ -280,6 +308,17 @@ function leave() {
   emit('leave')
 }
 
+function onWideChange(e: MediaQueryListEvent) {
+  wide.value = e.matches
+}
+
+function onEsc(e: KeyboardEvent) {
+  if (e.key === 'Escape') showSettings.value = false
+}
+
+watch(tab, (t) => {
+  if (t === 'chat') unreadChat.value = 0
+})
 watch(mode, (m) => {
   savePrefs({ mode: m })
   applyMic()
@@ -368,7 +407,7 @@ onMounted(async () => {
       chatMessages.value = [...chatMessages.value.slice(-99), msg]
       if (msg.senderId !== self.value) {
         props.audio.cue('chat')
-        if (!showChat.value) unreadChat.value++
+        if (!(wide.value || tab.value === 'chat')) unreadChat.value++
       }
     }),
     props.session.on('error', (err) => {
@@ -388,6 +427,8 @@ onMounted(async () => {
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
   window.addEventListener('blur', releasePtt)
+  window.addEventListener('keydown', onEsc)
+  window.matchMedia(WIDE_QUERY).addEventListener('change', onWideChange)
   startProbe()
   applyMic()
 
@@ -406,6 +447,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeyDown)
   window.removeEventListener('keyup', onKeyUp)
   window.removeEventListener('blur', releasePtt)
+  window.removeEventListener('keydown', onEsc)
+  window.matchMedia(WIDE_QUERY).removeEventListener('change', onWideChange)
   stopProbe()
   mic.value?.stop()
   void props.audio.ctx.close()
@@ -413,253 +456,330 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="mx-auto flex min-h-[calc(100vh-3rem)] max-w-6xl flex-col gap-4" data-testid="room" :data-state="state">
-    <!-- Toast 通知浮层 -->
-    <div class="pointer-events-none fixed top-4 right-4 z-50 flex flex-col gap-2">
-      <div
-        v-for="t in toasts"
-        :key="t.id"
-        class="rounded-xl border border-white/10 bg-[#171c28]/95 px-3.5 py-2 text-xs font-medium text-white shadow-xl backdrop-blur"
-      >
-        {{ t.text }}
-      </div>
-    </div>
-
-    <div v-if="state === 'left'" class="flex flex-1 flex-col items-center justify-center gap-5 py-20">
-      <div class="rounded-2xl border border-white/10 bg-[#121620] px-8 py-8 text-center shadow-2xl">
-        <p class="text-lg font-semibold text-white" data-testid="left-message">
-          {{ leaveReason === 'kicked' ? '你已被移出房间' : '你已离开房间' }}
-        </p>
-        <p class="mt-1.5 text-xs text-slate-400">如需再次开黑，可返回加入页面重新进入</p>
-        <button
-          type="button"
-          class="mt-5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
-          @click="emit('leave')"
+  <div
+    class="relative flex h-dvh flex-col bg-bg text-ink"
+    data-testid="room"
+    :data-state="state"
+  >
+    <!-- 离房/被移出落地页 -->
+    <div v-if="state === 'left'" class="grid flex-1 place-items-center p-6">
+      <div class="modal-panel w-full max-w-[380px] p-7 text-center">
+        <div
+          class="mx-auto grid h-11 w-11 place-items-center rounded-lg border"
+          :class="
+            leaveReason === 'kicked'
+              ? 'border-danger/35 bg-danger-soft text-danger'
+              : 'border-line-strong bg-well text-ink-2'
+          "
         >
-          返回首页
-        </button>
+          <LogOut class="h-5 w-5" />
+        </div>
+        <h1 class="mt-4 text-base font-semibold" data-testid="left-message">
+          {{ leaveReason === 'kicked' ? '你已被移出房间' : '你已离开房间' }}
+        </h1>
+        <p class="mt-1.5 text-xs text-ink-3">如需继续开黑，可返回首页重新连入</p>
+        <button type="button" class="btn btn-primary mt-5 w-full" @click="emit('leave')">返回首页</button>
       </div>
     </div>
 
     <template v-else>
-      <!-- 顶部状态与遥测栏 -->
-      <header class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#121620] px-4 py-3 shadow-lg">
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="flex items-center gap-2">
-            <span
-              class="h-2.5 w-2.5 rounded-full"
-              :class="state === 'connected' ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]' : 'bg-amber-400 animate-pulse'"
-            />
-            <strong class="font-mono text-sm tracking-wider text-white">房间 {{ room }}</strong>
-          </div>
-          <span class="inline-flex items-center gap-1 rounded-lg border border-white/8 bg-[#0b0e14] px-2.5 py-1 text-xs text-slate-300">
-            <Users class="h-3.5 w-3.5 text-indigo-400" />
-            {{ members.length }} / {{ maxParticipants }}
+      <!-- 顶部单条控制台：去胶囊、去重复按钮、状态与遥测一行清点 -->
+      <header class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-3.5 sm:px-5">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <span
+            class="h-2 w-2 shrink-0 rounded-full"
+            :class="
+              state === 'connected'
+                ? 'bg-speak'
+                : state === 'disconnected'
+                  ? 'bg-danger'
+                  : 'animate-pulse bg-warn'
+            "
+            aria-hidden="true"
+          />
+          <span class="hidden text-[13px] font-semibold tracking-tight text-ink-2 sm:inline">voicebox</span>
+          <span class="hidden text-ink-off sm:inline">/</span>
+          <span class="truncate font-mono text-[13px] font-semibold tracking-[0.12em] text-ink">
+            {{ groupedRoom }}
           </span>
-          <div
-            class="hidden items-center gap-2 rounded-lg border border-white/8 bg-[#0b0e14] px-2.5 py-1 text-xs sm:inline-flex"
-            data-testid="net-stats"
-          >
-            <Signal class="h-3.5 w-3.5" :class="rttColor" />
-            <span :class="rttColor" class="font-mono">
-              {{ netStats.rttMs !== null ? `${netStats.rttMs} ms` : '-- ms' }}
-            </span>
-            <span class="text-slate-600">·</span>
-            <span class="font-mono text-slate-400">
-              丢包 {{ netStats.lossPct !== null ? `${netStats.lossPct}%` : '--' }}
-            </span>
-            <span class="text-slate-600">·</span>
-            <span class="font-mono text-slate-400">↓{{ netStats.kbpsIn }} ↑{{ netStats.kbpsOut }} kbps</span>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2">
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#1a202d] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-[#242c3e]"
+            class="btn btn-ghost btn-sm -ml-0.5 text-ink-2"
+            :title="copied ? '已复制' : '复制邀请链接'"
+            aria-label="复制邀请链接"
             @click="copyInvite"
           >
-            <Check v-if="copied" class="h-3.5 w-3.5 text-emerald-400" />
-            <Copy v-else class="h-3.5 w-3.5 text-indigo-400" />
-            {{ copied ? '已复制' : '复制邀请链接' }}
+            <Check v-if="copied" class="h-3.5 w-3.5 text-speak-text" />
+            <Link2 v-else class="h-3.5 w-3.5" />
+            <span class="hidden sm:inline">{{ copied ? '已复制' : '复制邀请' }}</span>
           </button>
+        </div>
 
-          <button
-            type="button"
-            class="relative inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition"
-            :class="
-              showChat
-                ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200'
-                : 'border-white/10 bg-[#1a202d] text-slate-300 hover:bg-[#242c3e]'
-            "
-            @click="toggleChat"
+        <div class="flex shrink-0 items-center gap-3">
+          <div
+            class="hidden items-center gap-2.5 font-mono text-[12px] tabular-nums text-ink-3 md:flex"
+            data-testid="net-stats"
           >
-            <MessageSquare class="h-3.5 w-3.5" />
-            聊天
-            <span
-              v-if="unreadChat > 0"
-              class="rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white"
-            >
-              {{ unreadChat }}
+            <span class="text-ink-2">{{ members.length }}/{{ maxParticipants }} 人</span>
+            <span class="text-ink-off" aria-hidden="true">|</span>
+            <span :class="rttColor">{{ netStats.rttMs !== null ? `${netStats.rttMs} ms` : '-- ms' }}</span>
+            <span class="hidden text-ink-off lg:inline" aria-hidden="true">|</span>
+            <span class="hidden lg:inline">
+              丢包 {{ netStats.lossPct !== null ? `${netStats.lossPct}%` : '--' }}
             </span>
-          </button>
+            <span class="hidden text-ink-off xl:inline" aria-hidden="true">|</span>
+            <span class="hidden xl:inline">↓{{ netStats.kbpsIn }} ↑{{ netStats.kbpsOut }} kbps</span>
+          </div>
 
           <button
             type="button"
-            title="音频与热键设置"
-            class="inline-flex items-center justify-center rounded-xl border border-white/10 bg-[#1a202d] p-2 text-slate-300 transition hover:bg-[#242c3e] hover:text-white"
-            @click="showSettings = true"
-          >
-            <Settings class="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
+            class="btn btn-ghost btn-sm text-ink-2 hover:bg-danger-soft hover:text-danger"
+            title="退出房间"
             @click="leave"
           >
             <LogOut class="h-3.5 w-3.5" />
-            退出
+            <span class="hidden sm:inline">退出</span>
           </button>
         </div>
       </header>
 
-      <p
-        v-if="stateText"
-        class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-200"
-        data-testid="banner"
+      <!-- 窄屏视图切换条 -->
+      <div
+        v-if="!wide"
+        class="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-well/80 px-3.5 py-2"
       >
-        {{ stateText }}
-      </p>
+        <Segmented v-model="tab" :options="tabOptions" class="w-[196px]" aria-label="切换成员与聊天" />
+        <span class="font-mono text-[11px] tabular-nums" :class="rttColor">
+          {{ netStats.rttMs !== null ? `${netStats.rttMs} ms` : '-- ms' }}
+        </span>
+      </div>
 
-      <!-- 主内容区：成员网格 + 可选聊天栏 -->
-      <div class="flex flex-1 flex-col gap-4 lg:flex-row">
-        <div class="flex-1">
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <ParticipantCard
-              v-for="p in members"
-              :key="p.id"
-              :participant="p"
-              :is-self="p.id === self"
-              :is-host="p.id === roster?.host"
-              :can-moderate="isHost"
-              :speaking="speaking.has(p.id === self ? SELF : p.id)"
-              :level="levels.get(p.id === self ? SELF : p.id) ?? 0"
-              :initial-volume="savedVolumeFor(p.nick)"
-              @volume="onPeerVolume(p.id, p.nick, $event)"
-              @mute="session.muteOther(p.id, true)"
-              @kick="session.kick(p.id)"
-            />
-          </div>
-
-          <div
-            v-if="members.length === 1 && state === 'connected'"
-            class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-white/10 bg-[#121620]/60 px-5 py-4 text-xs text-slate-400"
+      <!-- 主工作区：左侧语音主舞台 + 右侧伴随文字聊天栏 -->
+      <div class="relative flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_364px]">
+        <!-- 左侧语音主舞台与底部调音台 -->
+        <div
+          v-show="wide || tab === 'members'"
+          class="flex min-h-0 flex-1 flex-col bg-bg"
+        >
+          <p
+            v-if="stateText"
+            class="animate-rise mx-4 mt-3.5 flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium sm:mx-5"
+            :class="
+              state === 'disconnected'
+                ? 'border-danger/35 bg-danger-soft text-danger'
+                : 'border-warn/35 bg-warn-soft text-warn'
+            "
+            data-testid="banner"
+            role="status"
           >
-            <span>房间里目前只有你一个人，点击右上角「复制邀请链接」发给队友即可开黑。</span>
-            <button
-              type="button"
-              class="rounded-lg border border-indigo-500/35 bg-indigo-500/15 px-3 py-1.5 font-medium text-indigo-300 hover:bg-indigo-500/25"
-              @click="copyInvite"
-            >
-              复制链接
-            </button>
-          </div>
+            <span
+              class="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+              :class="state !== 'disconnected' && 'animate-pulse'"
+              aria-hidden="true"
+            />
+            {{ stateText }}
+          </p>
+
+          <!-- 2–8 人队友语音通道网格 -->
+          <section class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5" aria-label="语音频道成员">
+            <div :class="stageContainerClass">
+              <div class="mb-3.5 flex items-center justify-between gap-2 text-xs text-ink-3">
+                <span>语音席位 · {{ members.length }} / {{ maxParticipants }}</span>
+                <span v-if="wide" class="font-mono text-[11px] text-ink-off">点击成员音量图标可单独调音</span>
+              </div>
+
+              <div class="grid items-start gap-3" :class="stageGridClass">
+                <ParticipantCard
+                  v-for="p in members"
+                  :key="p.id"
+                  :participant="p"
+                  :is-self="p.id === self"
+                  :is-host="p.id === roster?.host"
+                  :can-moderate="isHost"
+                  :speaking="speaking.has(p.id === self ? SELF : p.id)"
+                  :level="memberLevel(p.id)"
+                  :initial-volume="savedVolumeFor(p.nick)"
+                  :expanded="expandedId === p.id"
+                  @toggle="toggleMember(p.id)"
+                  @volume="onPeerVolume(p.id, p.nick, $event)"
+                  @mute="session.muteOther(p.id, true)"
+                  @kick="session.kick(p.id)"
+                />
+
+                <!-- 仅自己一人时，在席位网格旁给出等高虚线邀请空位，代替蓝色顶部通知条 -->
+                <div
+                  v-if="members.length === 1 && state === 'connected'"
+                  class="flex min-h-[106px] flex-col justify-between rounded-[10px] border border-dashed border-line-strong bg-well/40 p-3.5"
+                >
+                  <div class="flex items-start gap-3">
+                    <div
+                      class="grid h-10 w-10 shrink-0 place-items-center rounded-[9px] border border-line bg-surface text-ink-3"
+                    >
+                      <UserPlus class="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-[13px] font-medium text-ink">等待队友连入</div>
+                      <p class="mt-0.5 text-xs text-ink-3">把邀请链接发到群里，队友点开即进房</p>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 pt-2">
+                    <span class="font-mono text-[11px] text-ink-off">{{ groupedRoom }}</span>
+                    <button type="button" class="btn btn-secondary btn-sm" @click="copyInvite">
+                      <Check v-if="copied" class="h-3.5 w-3.5 text-speak-text" />
+                      <Link2 v-else class="h-3.5 w-3.5" />
+                      <span>{{ copied ? '已复制' : '复制邀请链接' }}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 底部硬件控制底座：1024px 以上单行紧凑排列不折行 -->
+          <footer
+            class="flex shrink-0 items-center justify-between gap-2.5 border-t border-line bg-surface px-3.5 py-2.5 sm:px-4"
+          >
+            <div class="flex min-w-0 flex-1 items-center gap-2.5">
+              <Avatar :name="selfNick" :size="34" :speaking="speaking.has(SELF) && !meterMuted" />
+              <div class="min-w-0">
+                <div class="truncate text-[13px] font-semibold leading-tight text-ink">{{ selfNick }}</div>
+                <div
+                  class="truncate text-[11px] leading-tight"
+                  :class="
+                    !mic
+                      ? 'text-ink-3'
+                      : selfMuted
+                        ? 'text-danger'
+                        : selfDeafened
+                          ? 'text-warn'
+                          : speaking.has(SELF)
+                            ? 'text-speak-text'
+                            : 'text-ink-3'
+                  "
+                >
+                  {{ micHint }}
+                </div>
+              </div>
+            </div>
+
+            <div v-if="wide" class="flex shrink-0 items-center gap-2.5">
+              <Segmented v-model="mode" :options="MODE_OPTIONS" aria-label="语音模式" />
+              <div class="w-[104px] xl:w-[184px]">
+                <LevelMeter
+                  :level="(levels.get(SELF) ?? 0) * 4.5"
+                  :speaking="speaking.has(SELF)"
+                  :threshold="thresholdPct"
+                  :muted="meterMuted"
+                  :ticks="26"
+                />
+              </div>
+            </div>
+
+            <div class="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                class="deck-key"
+                :class="!micOn && 'deck-key-muted'"
+                :title="micText"
+                :aria-label="micText"
+                :disabled="state !== 'connected'"
+                @click="toggleMic"
+              >
+                <Mic v-if="micOn" class="h-3.5 w-3.5" />
+                <MicOff v-else class="h-3.5 w-3.5" />
+                <span class="hidden sm:inline">{{ micText }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="deck-key"
+                :class="selfDeafened && 'deck-key-warn'"
+                :title="selfDeafened ? '取消拒听' : '拒听'"
+                :aria-label="selfDeafened ? '取消拒听' : '拒听'"
+                :disabled="state !== 'connected'"
+                @click="toggleDeafen"
+              >
+                <HeadphoneOff v-if="selfDeafened" class="h-3.5 w-3.5" />
+                <Headphones v-else class="h-3.5 w-3.5" />
+                <span class="hidden sm:inline">{{ selfDeafened ? '已拒听' : '拒听' }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="deck-key deck-key-icon"
+                title="音频与按键设置"
+                aria-label="音频与按键设置"
+                @click="showSettings = true"
+              >
+                <Settings class="h-4 w-4 text-ink-2" />
+              </button>
+            </div>
+          </footer>
         </div>
 
+        <!-- 右侧伴随文字聊天栏 -->
         <ChatPanel
-          v-if="showChat"
+          v-show="wide || tab === 'chat'"
+          class="min-h-0 flex-1 lg:flex-initial"
           :messages="chatMessages"
           :self-id="self"
           :disabled="state !== 'connected'"
           @send="session.sendChat($event)"
-          @close="showChat = false"
         />
-      </div>
 
-      <!-- 底部悬浮语音控制坞 -->
-      <footer
-        class="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#121620]/95 px-4 py-3 shadow-2xl backdrop-blur"
-      >
-        <div class="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            :disabled="state !== 'connected'"
-            class="inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition disabled:opacity-45"
-            :class="
-              micOn
-                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                : 'border-rose-500/40 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
-            "
-            @click="toggleMic"
-          >
-            <Mic v-if="micOn" class="h-4 w-4" />
-            <MicOff v-else class="h-4 w-4" />
-            {{ micText }}
-          </button>
-
-          <button
-            type="button"
-            :disabled="state !== 'connected'"
-            class="inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition disabled:opacity-45"
-            :class="
-              selfDeafened
-                ? 'border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
-                : 'border-white/10 bg-[#1a202d] text-slate-200 hover:bg-[#242c3e]'
-            "
-            @click="toggleDeafen"
-          >
-            <HeadphoneOff v-if="selfDeafened" class="h-4 w-4" />
-            <Headphones v-else class="h-4 w-4" />
-            拒听
-          </button>
-
-          <select
-            v-model="mode"
-            aria-label="语音模式"
-            :disabled="!mic"
-            class="rounded-xl border border-white/10 bg-[#0b0e14] px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500 disabled:opacity-45"
-          >
-            <option value="free">自由麦</option>
-            <option value="vad">语音激活</option>
-            <option value="ptt">按住说话（{{ formatKeyCode(pttKey) }}）</option>
-          </select>
-        </div>
-
-        <!-- 本地实时声浪条 + 门限/按键状态 -->
-        <div class="flex min-w-[200px] flex-1 items-center justify-end gap-3">
-          <div v-if="mic" class="flex w-full max-w-xs items-center gap-2.5">
-            <span class="shrink-0 text-[11px] text-slate-400">
-              <template v-if="mode === 'ptt'">{{ pttHeld ? '发射中' : `按住 ${formatKeyCode(pttKey)}` }}</template>
-              <template v-else-if="mode === 'vad'">语音门限</template>
-              <template v-else>麦电平</template>
-            </span>
-            <div class="relative h-2 flex-1 overflow-hidden rounded-full bg-slate-800">
-              <div
-                class="h-full rounded-full transition-[width] duration-75"
-                :class="selfMuted ? 'bg-slate-600' : speaking.has(SELF) ? 'bg-emerald-400' : 'bg-indigo-400/75'"
-                :style="{ width: selfMuted ? '0%' : `${selfLevelPct}%` }"
-              />
-              <div
-                v-if="mode === 'vad'"
-                class="absolute top-0 bottom-0 w-0.5 bg-amber-400"
-                :style="{ left: `${thresholdPct}%` }"
-              />
-            </div>
-            <input
-              v-if="mode === 'vad'"
-              v-model.number="sensitivity"
-              type="range"
-              min="0.005"
-              max="0.2"
-              step="0.005"
-              aria-label="语音激活灵敏度"
-              class="h-1.5 w-20 cursor-pointer accent-amber-400"
-            />
+        <!-- 窄屏聊天页保持底部快捷控麦条可见 -->
+        <footer
+          v-if="!wide && tab === 'chat'"
+          class="flex shrink-0 items-center justify-between gap-2 border-t border-line bg-surface px-3.5 py-2"
+        >
+          <div class="flex min-w-0 items-center gap-2">
+            <Avatar :name="selfNick" :size="28" :speaking="speaking.has(SELF) && !meterMuted" />
+            <span class="truncate text-xs font-medium text-ink-2">{{ micHint }}</span>
           </div>
-          <span v-else class="text-xs text-slate-500">当前为仅收听模式，点左侧「开麦」随时发言</span>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              class="deck-key deck-key-icon"
+              :class="!micOn && 'deck-key-muted'"
+              :title="micText"
+              :aria-label="micText"
+              :disabled="state !== 'connected'"
+              @click="toggleMic"
+            >
+              <Mic v-if="micOn" class="h-3.5 w-3.5" />
+              <MicOff v-else class="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              class="deck-key deck-key-icon"
+              :class="selfDeafened && 'deck-key-warn'"
+              :title="selfDeafened ? '取消拒听' : '拒听'"
+              :aria-label="selfDeafened ? '取消拒听' : '拒听'"
+              :disabled="state !== 'connected'"
+              @click="toggleDeafen"
+            >
+              <HeadphoneOff v-if="selfDeafened" class="h-3.5 w-3.5" />
+              <Headphones v-else class="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              class="deck-key deck-key-icon"
+              title="音频与按键设置"
+              aria-label="音频与按键设置"
+              @click="showSettings = true"
+            >
+              <Settings class="h-3.5 w-3.5 text-ink-2" />
+            </button>
+          </div>
+        </footer>
+
+        <div
+          class="pointer-events-none absolute inset-x-0 top-3 z-30 flex flex-col items-center gap-2 px-4"
+          aria-live="polite"
+        >
+          <div v-for="t in toasts" :key="t.id" class="toast animate-rise">{{ t.text }}</div>
         </div>
-      </footer>
+      </div>
     </template>
 
     <SettingsModal
@@ -679,11 +799,12 @@ onBeforeUnmount(() => {
       @close="showSettings = false"
       @switch-input="switchInput"
       @switch-output="switchOutput"
+      @update-mode="mode = $event"
       @update-sensitivity="sensitivity = $event"
       @update-ptt-key="pttKey = $event"
       @update-cue-enabled="cueEnabled = $event"
       @update-cue-volume="cueVolume = $event"
       @test-cue="audio.cue('join')"
     />
-  </section>
+  </div>
 </template>

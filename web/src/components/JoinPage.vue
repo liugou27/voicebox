@@ -1,23 +1,12 @@
 <script setup lang="ts">
-import {
-  Check,
-  Copy,
-  Headphones,
-  HeadphoneOff,
-  Mic,
-  MicOff,
-  Radio,
-  RefreshCw,
-  Shuffle,
-  Sparkles,
-  Users,
-  Volume2,
-} from 'lucide-vue-next'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { Check, Dices, Headphones, Link2, Mic, MicOff, Volume2 } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
 import { fetchRoomSummary, type RoomSummary } from '../api'
 import { AudioEngine, getMic, type Meter } from '../audio/AudioEngine'
 import { loadPrefs, savePrefs, type VoiceMode } from '../prefs'
 import { NICK_MAX, ROOM_RE, createRoomCode, normalizeNick, normalizeRoom, type JoinRequest } from '../room'
+import LevelMeter from '../ui/LevelMeter.vue'
+import Segmented from '../ui/Segmented.vue'
 
 export interface JoinSubmitPayload extends JoinRequest {
   mode: VoiceMode
@@ -27,6 +16,12 @@ export interface JoinSubmitPayload extends JoinRequest {
   preAudio?: AudioEngine
   preMic?: MediaStreamTrack | null
 }
+
+const MODES: { value: VoiceMode; label: string; hint: string }[] = [
+  { value: 'free', label: '自由麦', hint: '全程拾音发送，适合安静室内。' },
+  { value: 'vad', label: '语音激活', hint: '电平越过琥珀门限自动开麦，回落 300 ms 后闭麦。' },
+  { value: 'ptt', label: '按住说话', hint: '按住指定按键才拾音（默认 Space）。' },
+]
 
 const props = defineProps<{ code: string; externalError?: string }>()
 const emit = defineEmits<{ submit: [payload: JoinSubmitPayload] }>()
@@ -65,15 +60,33 @@ let summaryAbort: AbortController | null = null
 
 const normalizedRoom = computed(() => normalizeRoom(room.value))
 const normalizedNick = computed(() => normalizeNick(nick.value))
-const valid = computed(
-  () =>
-    ROOM_RE.test(normalizedRoom.value) &&
-    normalizedNick.value.length > 0 &&
-    normalizedNick.value.length <= NICK_MAX &&
-    !summary.value?.full,
+const nickInput = ref<HTMLInputElement | null>(null)
+const roomInput = ref<HTMLInputElement | null>(null)
+
+const roomValid = computed(() => ROOM_RE.test(normalizedRoom.value))
+const modeHint = computed(() => MODES.find((m) => m.value === mode.value)?.hint ?? '')
+const summaryText = computed(() => {
+  if (!roomValid.value) return '填入 10 位房间码，或随机创建'
+  if (summaryLoading.value) return '查询房间状态中…'
+  if (summaryError.value) return '暂无预览，可直接连入'
+  if (summary.value?.full) {
+    return `房间已满（${summary.value.participantCount}/${summary.value.maxRoomSize} 人）`
+  }
+  if (summary.value?.exists) {
+    return `当前在线 ${summary.value.participantCount} / ${summary.value.maxRoomSize} 人`
+  }
+  return '空房可用 · 加入后成为房主'
+})
+const summaryTone = computed(() => {
+  if (!roomValid.value || summaryError.value) return 'text-ink-3'
+  if (summaryLoading.value) return 'text-ink-2'
+  if (summary.value?.full) return 'text-danger'
+  if (summary.value?.exists) return 'text-speak-text'
+  return 'text-ink-2'
+})
+const sensitivityStyle = computed(
+  () => ({ '--p': `${((sensitivity.value - 0.005) / 0.195) * 100}%` }) as CSSProperties,
 )
-const levelPct = computed(() => Math.min(100, Math.round(testLevel.value * 450)))
-const thresholdPct = computed(() => Math.min(100, Math.round((sensitivity.value / 0.2) * 100)))
 
 function create() {
   room.value = createRoomCode()
@@ -81,7 +94,7 @@ function create() {
 }
 
 async function copyCodeLink() {
-  if (!ROOM_RE.test(normalizedRoom.value)) return
+  if (!roomValid.value) return
   await navigator.clipboard.writeText(`${location.origin}/r/${normalizedRoom.value}`)
   copied.value = true
   window.setTimeout(() => (copied.value = false), 1500)
@@ -113,7 +126,7 @@ async function startMicTest() {
   }
   testError.value = ''
   if (!navigator.mediaDevices?.getUserMedia) {
-    testError.value = '当前浏览器不支持麦克风采集，请用 Chrome、Edge 或 Safari 打开'
+    testError.value = '当前浏览器不支持麦克风采集，请使用 Chrome、Edge 或 Safari'
     return
   }
   testStarting.value = true
@@ -198,6 +211,12 @@ watch(
   { immediate: true },
 )
 
+onMounted(() => {
+  if (roomValid.value && !nick.value) {
+    nickInput.value?.focus()
+  }
+})
+
 onBeforeUnmount(() => {
   if (summaryTimer !== undefined) window.clearTimeout(summaryTimer)
   summaryAbort?.abort()
@@ -206,22 +225,32 @@ onBeforeUnmount(() => {
 
 function submit() {
   error.value = ''
+  const code = normalizedRoom.value
+  const name = normalizedNick.value
+  // 缺什么就提示并聚焦到那个输入框，按钮不禁用。
+  if (!name) {
+    error.value = '先填一个昵称，队友才知道是谁'
+    nickInput.value?.focus()
+    return
+  }
+  if (name.length > NICK_MAX) {
+    error.value = '昵称应为 1–24 个字符'
+    nickInput.value?.focus()
+    return
+  }
+  if (!ROOM_RE.test(code)) {
+    error.value = '房间码应为 10 位有效字母或数字'
+    roomInput.value?.focus()
+    return
+  }
   const payload: JoinSubmitPayload = {
-    room: normalizedRoom.value,
-    nick: normalizedNick.value,
+    room: code,
+    nick: name,
     listenOnly: listenOnly.value,
     mode: mode.value,
     sensitivity: sensitivity.value,
     inputId: inputId.value,
     cueEnabled: cueEnabled.value,
-  }
-  if (!ROOM_RE.test(payload.room)) {
-    error.value = '房间码应为 10 位有效字母或数字'
-    return
-  }
-  if (!payload.nick || payload.nick.length > NICK_MAX) {
-    error.value = '昵称应为 1–24 个字符'
-    return
   }
   savePrefs({
     nick: payload.nick,
@@ -251,215 +280,134 @@ function submit() {
 </script>
 
 <template>
-  <section class="mx-auto flex min-h-[calc(100vh-3rem)] max-w-4xl flex-col justify-center py-6">
-    <div class="mb-8 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3.5">
-        <div
-          class="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-500 text-white shadow-lg shadow-indigo-500/25"
+  <div class="flex min-h-dvh flex-col items-center justify-center bg-bg px-4 py-6">
+    <section class="hw-panel animate-rise w-full max-w-[468px] overflow-hidden rounded-[11px]">
+      <!-- 顶部机架标头栏：无悬浮多余页眉，功能紧收在壳内 -->
+      <header class="flex items-center justify-between gap-3 border-b border-line bg-well/65 px-4 py-3">
+        <div class="flex items-center gap-2.5">
+          <span
+            class="h-2 w-2 rounded-full transition-colors"
+            :class="roomValid && summary?.exists && !summary?.full ? 'bg-speak' : 'bg-ink-off'"
+            aria-hidden="true"
+          />
+          <span class="text-[14px] font-semibold tracking-tight text-ink">voicebox</span>
+          <span class="text-xs text-ink-3">/ 免登录开黑语音</span>
+        </div>
+
+        <button
+          v-if="roomValid"
+          type="button"
+          class="btn btn-ghost btn-sm -mr-1.5 text-ink-2"
+          @click="copyCodeLink"
         >
-          <Headphones class="h-6 w-6" />
-        </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-2xl font-bold tracking-tight text-white">voicebox</h1>
-            <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
-              WebRTC SFU
-            </span>
-          </div>
-          <p class="mt-0.5 text-sm text-slate-400">免登录开黑语音房 · 低延迟原声转发 · 文字同步</p>
-        </div>
-      </div>
-    </div>
+          <Check v-if="copied" class="h-3.5 w-3.5 text-speak-text" />
+          <Link2 v-else class="h-3.5 w-3.5" />
+          <span>{{ copied ? '已复制链接' : '复制邀请' }}</span>
+        </button>
+      </header>
 
-    <div class="grid gap-6 lg:grid-cols-[1.15fr_1fr]">
-      <!-- 左侧：入房表单与房间实时预览 -->
-      <form
-        class="flex flex-col justify-between gap-5 rounded-2xl border border-white/10 bg-[#121620] p-6 shadow-2xl"
-        @submit.prevent="submit"
-      >
-        <div class="space-y-5">
-          <div>
-            <label for="nick-input" class="mb-2 block text-sm font-medium text-slate-200">昵称</label>
+      <form class="space-y-4 p-4 sm:p-5" @submit.prevent="submit">
+        <!-- 1. 房间识别与实时席位预览 -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-3">
+            <label for="room-input" class="text-[13px] font-medium text-ink-2">房间码</label>
+            <div class="flex items-center gap-2 text-xs tabular-nums" :class="summaryTone" data-testid="room-summary">
+              <div
+                v-if="roomValid && summary?.exists"
+                class="flex items-center gap-0.5"
+                aria-hidden="true"
+              >
+                <span
+                  v-for="slot in summary.maxRoomSize"
+                  :key="slot"
+                  class="h-2 w-1 rounded-[1px]"
+                  :class="
+                    slot <= summary.participantCount
+                      ? summary.full
+                        ? 'bg-danger'
+                        : 'bg-speak-text'
+                      : 'bg-white/10'
+                  "
+                />
+              </div>
+              <span>{{ summaryText }}</span>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
             <input
-              id="nick-input"
-              v-model="nick"
-              data-testid="nick"
-              :maxlength="NICK_MAX"
-              autocomplete="nickname"
-              placeholder="输入你的游戏 ID 或昵称"
-              class="w-full rounded-xl border border-white/10 bg-[#0b0e14] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
+              id="room-input"
+              ref="roomInput"
+              v-model="room"
+              data-testid="room"
+              maxlength="10"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="输入 10 位房间码"
+              class="field flex-1 font-mono text-[14px] font-semibold uppercase tracking-[0.14em] placeholder:font-sans placeholder:text-[13px] placeholder:font-normal placeholder:normal-case placeholder:tracking-normal"
+              aria-describedby="join-error"
             />
-          </div>
-
-          <div>
-            <label for="room-input" class="mb-2 block text-sm font-medium text-slate-200">房间码</label>
-            <div class="flex gap-2">
-              <input
-                id="room-input"
-                v-model="room"
-                data-testid="room"
-                maxlength="10"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="10 位房间码，或点右侧生成"
-                class="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#0b0e14] px-3.5 py-2.5 font-mono text-sm uppercase tracking-wider text-white placeholder-slate-500 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
-              />
-              <button
-                type="button"
-                class="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#1b2130] px-3.5 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-[#232b3e]"
-                @click="create"
-              >
-                <Shuffle class="h-4 w-4 text-indigo-400" />
-                创建房间
-              </button>
-              <button
-                v-if="ROOM_RE.test(normalizedRoom)"
-                type="button"
-                title="复制邀请链接"
-                class="inline-flex items-center justify-center rounded-xl border border-white/10 bg-[#1b2130] px-3 py-2.5 text-slate-300 transition hover:bg-[#232b3e]"
-                @click="copyCodeLink"
-              >
-                <Check v-if="copied" class="h-4 w-4 text-emerald-400" />
-                <Copy v-else class="h-4 w-4" />
-              </button>
-            </div>
-
-            <!-- 房间实时预览条 -->
-            <div
-              v-if="ROOM_RE.test(normalizedRoom)"
-              class="mt-2.5 flex items-center justify-between rounded-xl border px-3 py-2 text-xs"
-              :class="
-                summary?.full
-                  ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
-                  : summary?.exists
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                    : 'border-indigo-500/25 bg-indigo-500/10 text-indigo-200'
-              "
-            >
-              <span class="flex items-center gap-2 font-medium">
-                <RefreshCw v-if="summaryLoading" class="h-3.5 w-3.5 animate-spin" />
-                <Users v-else class="h-3.5 w-3.5" />
-                <template v-if="summaryLoading">正在查询房间人数…</template>
-                <template v-else-if="summaryError">暂无房间预览，可直接尝试连入</template>
-                <template v-else-if="summary?.full">房间已满（{{ summary.participantCount }}/{{ summary.maxRoomSize }} 人）</template>
-                <template v-else-if="summary?.exists">
-                  当前在线 {{ summary.participantCount }} / {{ summary.maxRoomSize }} 人
-                </template>
-                <template v-else>新房间 · 加入后将成为房主</template>
-              </span>
-              <span class="font-mono opacity-75">{{ normalizedRoom }}</span>
-            </div>
-          </div>
-
-          <label
-            class="flex cursor-pointer items-center justify-between rounded-xl border border-white/8 bg-[#0b0d13] px-3.5 py-2.5 text-sm transition hover:border-white/15"
-          >
-            <span class="flex items-center gap-2.5 text-slate-300">
-              <HeadphoneOff v-if="listenOnly" class="h-4 w-4 text-amber-400" />
-              <Headphones v-else class="h-4 w-4 text-slate-400" />
-              <span>仅收听模式 <span class="text-xs text-slate-500">（不开麦，进房后仍可随时开麦）</span></span>
-            </span>
-            <input v-model="listenOnly" type="checkbox" class="h-4 w-4 accent-indigo-500" />
-          </label>
-        </div>
-
-        <div class="space-y-3">
-          <p
-            v-if="error || externalError"
-            class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-sm text-rose-300"
-            role="alert"
-          >
-            {{ error || externalError }}
-          </p>
-          <button
-            class="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-45"
-            type="submit"
-            :disabled="!valid"
-          >
-            <Sparkles class="h-4 w-4" />
-            加入房间
-          </button>
-        </div>
-      </form>
-
-      <!-- 右侧：进房前音频调试面板 -->
-      <aside class="flex flex-col justify-between gap-5 rounded-2xl border border-white/10 bg-[#121620] p-6 shadow-2xl">
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="flex items-center gap-2 text-sm font-semibold text-white">
-              <Radio class="h-4 w-4 text-emerald-400" />
-              语音模式与进房前试音
-            </h2>
-            <span class="text-xs text-slate-400">偏好会自动记住</span>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2">
-            <button
-              v-for="item in [
-                { id: 'free', label: '自由麦', desc: '全时开启' },
-                { id: 'vad', label: '语音激活', desc: '自动降噪门限' },
-                { id: 'ptt', label: '按住说话', desc: '空格键触发' },
-              ] as const"
-              :key="item.id"
-              type="button"
-              class="rounded-xl border p-2.5 text-left transition"
-              :class="
-                mode === item.id
-                  ? 'border-indigo-500 bg-indigo-500/15 text-white'
-                  : 'border-white/8 bg-[#0b0e14] text-slate-300 hover:border-white/15'
-              "
-              @click="mode = item.id"
-            >
-              <div class="text-xs font-semibold">{{ item.label }}</div>
-              <div class="mt-0.5 text-[11px] text-slate-400">{{ item.desc }}</div>
+            <button type="button" class="btn btn-secondary shrink-0" @click="create">
+              <Dices class="h-3.5 w-3.5 text-ink-2" />
+              <span>创建房间</span>
             </button>
           </div>
+        </div>
 
-          <div v-if="inputs.length > 0">
-            <label class="mb-1.5 block text-xs font-medium text-slate-400">输入麦克风</label>
-            <select
-              :value="inputId"
-              class="w-full rounded-xl border border-white/10 bg-[#0b0e14] px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500"
-              @change="onInputChange"
-            >
-              <option v-for="d in inputs" :key="d.deviceId" :value="d.deviceId">
-                {{ d.label || `麦克风 (${d.deviceId.slice(0, 6)})` }}
-              </option>
-            </select>
+        <!-- 2. 昵称 -->
+        <div class="space-y-2">
+          <label for="nick-input" class="block text-[13px] font-medium text-ink-2">昵称</label>
+          <input
+            id="nick-input"
+            ref="nickInput"
+            v-model="nick"
+            data-testid="nick"
+            :maxlength="NICK_MAX"
+            autocomplete="nickname"
+            placeholder="你的游戏 ID 或队友称呼"
+            class="field"
+            aria-describedby="join-error"
+          />
+        </div>
+
+        <!-- 3. 内嵌声学准备井：模式选择 + 实时试音 + VAD 刻度线 -->
+        <div class="hw-well space-y-3 rounded-lg p-3.5">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-ink-2">拾音模式</span>
+              <span class="text-[11px] text-ink-3">设置自动记忆</span>
+            </div>
+            <Segmented v-model="mode" :options="MODES" aria-label="语音模式" />
+            <p class="text-[11px] text-ink-3">{{ modeHint }}</p>
           </div>
 
-          <!-- 试音声浪条与门限指示 -->
-          <div class="rounded-xl border border-white/8 bg-[#0b0e14] p-3.5">
-            <div class="mb-2 flex items-center justify-between gap-2">
-              <span class="flex items-center gap-1.5 text-xs font-medium text-slate-300">
-                <Mic v-if="testing" class="h-3.5 w-3.5" :class="testSpeaking ? 'text-emerald-400' : 'text-slate-400'" />
-                <MicOff v-else class="h-3.5 w-3.5 text-slate-500" />
-                {{ testing ? (testSpeaking ? '检测到语音输入' : '麦克风待机中') : '未开启本地试音' }}
+          <div class="space-y-2.5 pt-1">
+            <div class="flex items-center justify-between gap-2">
+              <span
+                class="flex items-center gap-1.5 text-xs font-medium"
+                :class="testSpeaking ? 'text-speak-text' : testing ? 'text-ink' : 'text-ink-3'"
+              >
+                <Mic v-if="testing" class="h-3.5 w-3.5" />
+                <MicOff v-else class="h-3.5 w-3.5" />
+                {{ testing ? (testSpeaking ? '正在拾音' : '麦克风待机') : '进房前试音' }}
               </span>
-              <div class="flex items-center gap-2">
+
+              <div class="flex items-center gap-1.5">
                 <button
                   v-if="testing"
                   type="button"
-                  class="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition"
-                  :class="
-                    loopbackOn
-                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                      : 'border-white/10 bg-[#171c28] text-slate-300 hover:bg-[#1f2636]'
-                  "
+                  class="btn btn-sm"
+                  :class="loopbackOn ? 'btn-signal' : 'btn-ghost'"
                   @click="toggleLoopback"
                 >
-                  <Volume2 class="h-3 w-3" />
-                  {{ loopbackOn ? '耳返中' : '耳返试听' }}
+                  <Volume2 class="h-3.5 w-3.5" />
+                  <span>{{ loopbackOn ? '耳返中' : '耳返' }}</span>
                 </button>
                 <button
                   type="button"
+                  class="btn btn-sm"
+                  :class="testing ? 'btn-danger' : 'btn-secondary'"
                   :disabled="testStarting || listenOnly"
-                  class="rounded-lg border px-2.5 py-1 text-xs font-medium transition disabled:opacity-45"
-                  :class="
-                    testing
-                      ? 'border-rose-500/40 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
-                      : 'border-indigo-500/40 bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25'
-                  "
                   @click="startMicTest"
                 >
                   {{ testStarting ? '启动中…' : testing ? '停止试音' : '测试麦克风' }}
@@ -467,42 +415,90 @@ function submit() {
               </div>
             </div>
 
-            <div class="relative h-3 w-full overflow-hidden rounded-full bg-slate-800/90">
-              <div
-                class="h-full rounded-full transition-[width] duration-75"
-                :class="testSpeaking ? 'bg-gradient-to-r from-emerald-500 to-lime-400' : 'bg-indigo-400/70'"
-                :style="{ width: `${levelPct}%` }"
-              />
-              <div
-                v-if="mode === 'vad'"
-                class="absolute top-0 bottom-0 w-0.5 bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.9)]"
-                :style="{ left: `${thresholdPct}%` }"
-                title="语音激活门限"
-              />
-            </div>
+            <select
+              v-if="inputs.length > 0"
+              id="input-select"
+              :value="inputId"
+              aria-label="麦克风输入设备"
+              class="field h-8 text-xs"
+              @change="onInputChange"
+            >
+              <option v-for="d in inputs" :key="d.deviceId" :value="d.deviceId">
+                {{ d.label || `麦克风 (${d.deviceId.slice(0, 6)})` }}
+              </option>
+            </select>
 
-            <div v-if="mode === 'vad'" class="mt-3 flex items-center gap-3 text-xs text-slate-400">
-              <span class="shrink-0">灵敏度门限</span>
+            <LevelMeter
+              :level="testLevel * 4.5"
+              :speaking="testSpeaking"
+              :threshold="mode === 'vad' ? sensitivity / 0.2 : undefined"
+              :muted="!testing"
+              :ticks="38"
+            />
+
+            <div v-if="mode === 'vad'" class="flex items-center gap-3 pt-0.5">
+              <span class="shrink-0 text-[11px] text-ink-3">激活门限</span>
               <input
                 v-model.number="sensitivity"
                 type="range"
                 min="0.005"
                 max="0.2"
                 step="0.005"
-                class="h-1.5 flex-1 cursor-pointer accent-amber-400"
+                aria-label="语音激活灵敏度"
+                class="range"
+                :style="sensitivityStyle"
               />
-              <span class="w-10 text-right font-mono text-[11px] text-amber-300">{{ Math.round(sensitivity * 1000) }}</span>
+              <span class="w-8 shrink-0 text-right font-mono text-[11px] tabular-nums text-ink-2">
+                {{ Math.round(sensitivity * 1000) }}
+              </span>
             </div>
 
-            <p v-if="testError" class="mt-2 text-xs text-rose-400">{{ testError }}</p>
+            <p v-if="testError" class="text-xs text-danger" role="alert">{{ testError }}</p>
           </div>
         </div>
 
-        <label class="flex cursor-pointer items-center justify-between border-t border-white/8 pt-3 text-xs text-slate-400">
-          <span>开启成员进出与静音提示音</span>
-          <input v-model="cueEnabled" type="checkbox" class="h-4 w-4 accent-indigo-500" />
-        </label>
-      </aside>
-    </div>
-  </section>
+        <!-- 4. 双联机械开关条：不堆砌长描述与横向分割线 -->
+        <div class="grid grid-cols-2 gap-2">
+          <label
+            class="hw-well flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2.5 transition-colors hover:border-line-strong"
+          >
+            <span class="min-w-0">
+              <span class="flex items-center gap-1.5 text-xs font-medium text-ink">
+                <Headphones class="h-3.5 w-3.5 text-ink-2" aria-hidden="true" />
+                仅收听
+              </span>
+              <span class="mt-0.5 block truncate text-[11px] text-ink-3">不开麦进房</span>
+            </span>
+            <input v-model="listenOnly" type="checkbox" class="switch" />
+          </label>
+
+          <label
+            class="hw-well flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2.5 transition-colors hover:border-line-strong"
+          >
+            <span class="min-w-0">
+              <span class="flex items-center gap-1.5 text-xs font-medium text-ink">
+                <Volume2 class="h-3.5 w-3.5 text-ink-2" aria-hidden="true" />
+                提示音
+              </span>
+              <span class="mt-0.5 block truncate text-[11px] text-ink-3">进出/开关麦</span>
+            </span>
+            <input v-model="cueEnabled" type="checkbox" class="switch" />
+          </label>
+        </div>
+
+        <p
+          v-if="error || externalError"
+          id="join-error"
+          class="animate-rise rounded-md border border-danger/35 bg-danger-soft px-3 py-2 text-xs text-danger"
+          role="alert"
+        >
+          {{ error || externalError }}
+        </p>
+
+        <button class="btn btn-primary btn-lg w-full" type="submit" :disabled="summary?.full">
+          加入房间
+        </button>
+      </form>
+    </section>
+  </div>
 </template>

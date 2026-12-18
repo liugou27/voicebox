@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T15:24:00+08:00",
+  "title": "Design System: voicebox",
+  "extensions": {
+    "colorMeta": {
+      "chassis-bg": {
+        "role": "neutral",
+        "displayName": "机箱石墨底",
+        "canonical": "#0c0d10",
+        "tonalRamp": ["#0c0d10", "#111317", "#171a20", "#20242c", "#272b35", "#4a505c", "#9ca3b0", "#edf0f5"]
+      },
+      "recessed-well": {
+        "role": "neutral",
+        "displayName": "内凹仪表面",
+        "canonical": "#111317",
+        "tonalRamp": ["#0c0d10", "#111317", "#171a20", "#20242c", "#272b35", "#4a505c", "#9ca3b0", "#edf0f5"]
+      },
+      "module-surface": {
+        "role": "neutral",
+        "displayName": "硬件模块面",
+        "canonical": "#171a20",
+        "tonalRamp": ["#0c0d10", "#111317", "#171a20", "#20242c", "#272b35", "#4a505c", "#9ca3b0", "#edf0f5"]
+      },
+      "raised-key": {
+        "role": "neutral",
+        "displayName": "抬升按键面",
+        "canonical": "#20242c",
+        "tonalRamp": ["#0c0d10", "#111317", "#171a20", "#20242c", "#272b35", "#4a505c", "#9ca3b0", "#edf0f5"]
+      },
+      "chalk-accent": {
+        "role": "primary",
+        "displayName": "高对比冷白主色",
+        "canonical": "#f0f2f6",
+        "tonalRamp": ["#4a505c", "#6c7382", "#9ca3b0", "#bcc2ce", "#d8dde6", "#e6e9ef", "#f0f2f6", "#ffffff"]
+      },
+      "signal-speak": {
+        "role": "semantic",
+        "displayName": "磷光说话绿",
+        "canonical": "#28d170",
+        "tonalRamp": ["#0b2c1a", "#124228", "#1a613b", "#218a52", "#28d170", "#45e688", "#7ef0ad", "#c9fae0"]
+      },
+      "signal-warn": {
+        "role": "semantic",
+        "displayName": "校准琥珀黄",
+        "canonical": "#efb034",
+        "tonalRamp": ["#332409", "#523a0f", "#7a5818", "#a87922", "#efb034", "#f5c45e", "#f9da94", "#fdf0cf"]
+      },
+      "signal-danger": {
+        "role": "semantic",
+        "displayName": "静音过载红",
+        "canonical": "#ef535b",
+        "tonalRamp": ["#361013", "#571a1f", "#822830", "#b83a44", "#ef535b", "#f47980", "#f8a6ab", "#fcd9db"]
+      }
+    },
+    "typographyMeta": {
+      "sans": { "displayName": "UI Sans", "purpose": "系统黑体，用于通道昵称、按钮、设置项、消息正文与提示标签。" },
+      "mono": { "displayName": "Tabular Mono", "purpose": "等宽数字与字符，用于 10 位房间码、延迟、丢包、码率、百分比与时间戳。" }
+    },
+    "shadows": [
+      { "name": "module-bevel", "value": "inset 0 1px 0 rgb(255 255 255 / 4.5%)", "purpose": "模块与按钮顶部 1px 倒角高光。" },
+      { "name": "well-recess", "value": "inset 0 1px 2px rgb(0 0 0 / 32%)", "purpose": "输入框、电平仪槽、准备井与扩展推子抽屉的内凹深度。" },
+      { "name": "modal-lift", "value": "inset 0 1px 0 rgb(255 255 255 / 5%), 0 24px 64px rgb(0 0 0 / 70%)", "purpose": "设置弹窗与离房弹层。" }
+    ],
+    "motion": [
+      { "name": "press", "value": "transform 0.06s ease-out (translateY(1px))", "purpose": "物理键帽按压微位移反馈。" },
+      { "name": "state", "value": "0.14s–0.15s ease-out", "purpose": "模块边框、说话态与悬浮交互过渡。" },
+      { "name": "meter", "value": "0.05s linear", "purpose": "分段电平 LED 实时响应。" }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px", "purpose": "通道卡网格单列切换双列，顶栏文字显示。" },
+      { "name": "lg", "value": "1024px", "purpose": "语音主舞台 + 右侧伴随聊天双栏布局断点。" },
+      { "name": "xl", "value": "1280px", "purpose": "5–8 人三列网格及完整遥测指标显示。" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "单色冷白实体主键：加入房间、聊天有草稿时的发送键。",
+      "html": "<button class=\"ds-btn-primary\">加入房间</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 18px; border-radius: 8px; background: #f0f2f6; color: #0c0d10; border: 1px solid rgb(255 255 255 / 40%); font-weight: 600; font-size: 14px; }"
+    },
+    {
+      "name": "Channel Card",
+      "kind": "card",
+      "refersTo": "channel-card",
+      "description": "队友语音通道卡：方圆角徽标 + 昵称/状态 + 24 段实时电平条 + 可展开增益推子。",
+      "html": "<article class=\"ds-channel\"><div>Kev · 正在说话</div></article>",
+      "css": ".ds-channel { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 10px; background: #171a20; border: 1px solid rgb(255 255 255 / 13%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 4.5%); color: #edf0f5; }"
+    },
+    {
+      "name": "Level Meter",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "分段精密 PPM 电平条：灰白待机/磷光绿说话 -> 琥珀高亮(>72%) -> 红过载(>90%) + 琥珀垂直门限指针。",
+      "html": "<div class=\"ds-meter\"></div>",
+      "css": ".ds-meter { position: relative; display: flex; height: 10px; gap: 2px; padding: 2px; border-radius: 4px; background: #111317; border: 1px solid rgb(255 255 255 / 7%); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Pro-Audio Hardware Console",
+    "overview": "voicebox looks and behaves like dedicated dark-anodized desktop audio gear rather than a generic SaaS dashboard or AI chat template. Every surface has a mechanical job: the matte chassis drops behind recessed acoustic wells, hardware modules sit cleanly framed with crisp single-pixel top bevels, and color carries strictly functional meaning instead of atmospheric decoration.",
+    "keyCharacteristics": [
+      "Dark graphite layering (#0c0d10 -> #111317 -> #171a20 -> #20242c)",
+      "Monochrome chalk-white primary controls paired with strict signal semantics",
+      "Voice-first room topology with live per-channel PPM metering and right-hand companion chat"
+    ],
+    "rules": [],
+    "dos": [
+      "Do preserve 1px crisp surface borders and tabular-nums alignment on all numeric readouts.",
+      "Do keep peer moderation buttons mounted and accessible without hover-only hiding.",
+      "Do keep placeholder:font-sans placeholder:tracking-normal whenever styling monospaced inputs that carry Chinese placeholder copy."
+    ],
+    "donts": [
+      "Don't introduce indigo, purple, gradient text, blurred neon rings, or ChatGPT-style floating prompt boxes.",
+      "Don't wrap status metrics in rounded-full pill capsules or place border-t hairlines between every consecutive control row.",
+      "Don't remove required E2E anchors."
+    ]
+  }
+}

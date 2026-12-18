@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Check, Copy, MessageSquare, Send, X } from 'lucide-vue-next'
+import { Check, Copy } from 'lucide-vue-next'
 import { nextTick, ref, watch } from 'vue'
 import type { ChatMessage } from '../session/types'
+import Avatar, { nameColor } from '../ui/Avatar.vue'
 
 const props = defineProps<{
   messages: ChatMessage[]
@@ -9,10 +10,11 @@ const props = defineProps<{
   disabled: boolean
 }>()
 
-const emit = defineEmits<{ send: [text: string]; close: [] }>()
+const emit = defineEmits<{ send: [text: string] }>()
 
 const draft = ref('')
 const listRef = ref<HTMLElement | null>(null)
+const inputRef = ref<HTMLTextAreaElement | null>(null)
 const copiedId = ref('')
 
 function formatTime(ts: number): string {
@@ -20,14 +22,25 @@ function formatTime(ts: number): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
+/** 输入框随内容长高，最多约 4 行。 */
+function autoGrow() {
+  const el = inputRef.value
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = `${Math.min(el.scrollHeight, 108)}px`
+}
+
 function submit() {
   const text = draft.value.trim()
   if (!text || props.disabled) return
   emit('send', text)
   draft.value = ''
+  void nextTick(autoGrow)
 }
 
 function onKeyDown(e: KeyboardEvent) {
+  // 输入法组字时的回车是确认候选，不是发送。
+  if (e.isComposing) return
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault()
     submit()
@@ -55,74 +68,89 @@ watch(
 
 <template>
   <aside
-    class="flex h-[420px] flex-col rounded-2xl border border-white/10 bg-[#121620] lg:h-[calc(100vh-12.5rem)] lg:w-80 xl:w-96"
+    class="flex min-h-0 flex-col bg-well/55 lg:border-l lg:border-line"
     data-testid="chat-panel"
   >
-    <header class="flex items-center justify-between border-b border-white/8 px-4 py-3">
-      <div class="flex items-center gap-2">
-        <MessageSquare class="h-4 w-4 text-indigo-400" />
-        <h2 class="text-sm font-semibold text-white">房间文字聊天</h2>
-      </div>
-      <button
-        type="button"
-        class="rounded-lg p-1 text-slate-400 transition hover:bg-white/5 hover:text-white lg:hidden"
-        @click="emit('close')"
-      >
-        <X class="h-4 w-4" />
-      </button>
+    <header class="hidden h-10 shrink-0 items-center justify-between border-b border-line px-4 lg:flex">
+      <span class="text-[12px] font-semibold text-ink-2">文字聊天</span>
+      <span class="font-mono text-[11px] text-ink-3">最近 50 条</span>
     </header>
 
-    <div ref="listRef" data-testid="chat-list" class="flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3">
-      <p v-if="messages.length === 0" class="py-8 text-center text-xs text-slate-500">
-        暂无消息，可在这里发送游戏房号、密码或开黑链接
-      </p>
+    <div ref="listRef" data-testid="chat-list" class="min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
+      <div
+        v-if="messages.length === 0"
+        class="flex h-full min-h-[160px] flex-col justify-end pb-2 text-xs text-ink-3"
+      >
+        <p>这里适合发游戏房号、密码与开黑链接，离线后不落库。</p>
+      </div>
 
-      <template v-for="m in messages" :key="m.id">
-        <div v-if="m.system" class="py-0.5 text-center text-[11px] text-slate-500">
-          {{ m.text }}
-        </div>
-        <div v-else class="group rounded-xl border border-white/5 bg-[#0c0f16] px-3 py-2">
-          <div class="mb-1 flex items-center justify-between gap-2">
-            <span class="truncate text-xs font-semibold" :class="m.senderId === selfId ? 'text-indigo-300' : 'text-emerald-300'">
-              {{ m.senderNick }}
-            </span>
-            <div class="flex items-center gap-1.5">
-              <button
-                type="button"
-                title="复制消息"
-                class="opacity-0 transition group-hover:opacity-100"
-                @click="copyMsg(m)"
-              >
-                <Check v-if="copiedId === m.id" class="h-3 w-3 text-emerald-400" />
-                <Copy v-else class="h-3 w-3 text-slate-400 hover:text-white" />
-              </button>
-              <span class="font-mono text-[10px] text-slate-500">{{ formatTime(m.ts) }}</span>
+      <div v-else class="space-y-2.5">
+        <template v-for="m in messages" :key="m.id">
+          <!-- 系统日志行：不用胶囊标签，直接做等宽时间+事件流水 -->
+          <div v-if="m.system" class="flex items-baseline gap-2 py-0.5 text-[11px] text-ink-3">
+            <span class="shrink-0 font-mono tabular-nums text-ink-off">{{ formatTime(m.ts) }}</span>
+            <span class="min-w-0 truncate">{{ m.text }}</span>
+          </div>
+
+          <div
+            v-else
+            class="group -mx-1.5 flex items-start gap-2.5 rounded-md px-1.5 py-1 transition-colors hover:bg-white/[.03]"
+          >
+            <Avatar :name="m.senderNick" :size="28" class="mt-0.5" />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span
+                  class="truncate text-[13px] font-semibold leading-tight"
+                  :style="{ color: m.senderId === selfId ? 'var(--color-ink)' : nameColor(m.senderNick) }"
+                >
+                  {{ m.senderNick }}
+                </span>
+                <span class="shrink-0 font-mono text-[11px] tabular-nums text-ink-off">
+                  {{ formatTime(m.ts) }}
+                </span>
+                <button
+                  type="button"
+                  class="icon-btn icon-btn-sm -my-1 ml-auto opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                  title="复制消息"
+                  aria-label="复制消息"
+                  @click="copyMsg(m)"
+                >
+                  <Check v-if="copiedId === m.id" class="h-3 w-3 text-speak-text" />
+                  <Copy v-else class="h-3 w-3" />
+                </button>
+              </div>
+              <p class="mt-0.5 whitespace-pre-wrap break-words text-[13px] leading-[1.45] text-ink-2">
+                {{ m.text }}
+              </p>
             </div>
           </div>
-          <p class="whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-200">{{ m.text }}</p>
-        </div>
-      </template>
+        </template>
+      </div>
     </div>
 
-    <form class="border-t border-white/8 p-3" @submit.prevent="submit">
+    <!-- 紧贴底栏的输入条：告别居中大圆角悬浮提示框与蓝色上箭头 -->
+    <form class="shrink-0 border-t border-line bg-surface/55 p-2.5" @submit.prevent="submit">
       <div class="flex items-end gap-2">
         <textarea
+          ref="inputRef"
           v-model="draft"
           data-testid="chat-input"
           rows="1"
           maxlength="500"
           :disabled="disabled"
-          placeholder="发游戏房号、密码或消息 (Enter 发送)"
-          class="max-h-24 min-h-[38px] flex-1 resize-none rounded-xl border border-white/10 bg-[#0b0e14] px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-500"
+          placeholder="发房号、密码或消息 (Enter)"
+          class="field max-h-[108px] min-h-[36px] flex-1 resize-none py-[7px] leading-[20px]"
           @keydown="onKeyDown"
+          @input="autoGrow"
         />
         <button
           type="submit"
           aria-label="发送消息"
           :disabled="disabled || !draft.trim()"
-          class="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-500 disabled:opacity-40"
+          class="btn btn-sm h-[36px] shrink-0 px-3"
+          :class="draft.trim() && !disabled ? 'btn-primary' : 'btn-secondary'"
         >
-          <Send class="h-4 w-4" />
+          发送
         </button>
       </div>
     </form>
