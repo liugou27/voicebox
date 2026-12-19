@@ -1,76 +1,74 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-18T15:24:00+08:00",
+  "generatedAt": "2026-12-19T12:50:00+08:00",
   "title": "Design System: voicebox",
   "extensions": {
     "colorMeta": {
       "chassis-bg": {
         "role": "neutral",
-        "displayName": "机箱石墨底",
-        "canonical": "#0c0d10",
-        "tonalRamp": ["#0c0d10", "#111317", "#171a20", "#20242c", "#272b35", "#4a505c", "#9ca3b0", "#edf0f5"]
+        "displayName": "暖炭磨砂底",
+        "canonical": "#151412",
+        "tonalRamp": ["#151412", "#1b1916", "#201e1b", "#2a2622", "#35302b", "#595249", "#b5aca0", "#f4efe6"]
       },
       "recessed-well": {
         "role": "neutral",
-        "displayName": "内凹仪表面",
-        "canonical": "#111317",
-        "tonalRamp": ["#0c0d10", "#111317", "#171a20", "#20242c", "#272b35", "#4a505c", "#9ca3b0", "#edf0f5"]
+        "displayName": "内凹暖槽",
+        "canonical": "#1b1916",
+        "tonalRamp": ["#151412", "#1b1916", "#201e1b", "#2a2622", "#35302b", "#595249", "#b5aca0", "#f4efe6"]
       },
       "module-surface": {
         "role": "neutral",
-        "displayName": "硬件模块面",
-        "canonical": "#171a20",
-        "tonalRamp": ["#0c0d10", "#111317", "#171a20", "#20242c", "#272b35", "#4a505c", "#9ca3b0", "#edf0f5"]
+        "displayName": "石板卡面",
+        "canonical": "#201e1b",
+        "tonalRamp": ["#151412", "#1b1916", "#201e1b", "#2a2622", "#35302b", "#595249", "#b5aca0", "#f4efe6"]
       },
       "raised-key": {
         "role": "neutral",
-        "displayName": "抬升按键面",
-        "canonical": "#20242c",
-        "tonalRamp": ["#0c0d10", "#111317", "#171a20", "#20242c", "#272b35", "#4a505c", "#9ca3b0", "#edf0f5"]
+        "displayName": "暖木浮起面",
+        "canonical": "#2a2622",
+        "tonalRamp": ["#151412", "#1b1916", "#201e1b", "#2a2622", "#35302b", "#595249", "#b5aca0", "#f4efe6"]
       },
-      "chalk-accent": {
+      "coral-accent": {
         "role": "primary",
-        "displayName": "高对比冷白主色",
-        "canonical": "#f0f2f6",
-        "tonalRamp": ["#4a505c", "#6c7382", "#9ca3b0", "#bcc2ce", "#d8dde6", "#e6e9ef", "#f0f2f6", "#ffffff"]
+        "displayName": "陶土珊瑚橘",
+        "canonical": "#eb6e4b",
+        "tonalRamp": ["#3a180f", "#5e2718", "#8f3d26", "#bf5537", "#eb6e4b", "#f27e5d", "#f6a58d", "#fbe0d6"]
+      },
+      "warm-lamp": {
+        "role": "semantic",
+        "displayName": "暖灯琥珀",
+        "canonical": "#e6ac3f",
+        "tonalRamp": ["#38280b", "#594112", "#87631d", "#b5862b", "#e6ac3f", "#edc16a", "#f4d79b", "#fbf0d7"]
       },
       "signal-speak": {
         "role": "semantic",
-        "displayName": "磷光说话绿",
-        "canonical": "#28d170",
-        "tonalRamp": ["#0b2c1a", "#124228", "#1a613b", "#218a52", "#28d170", "#45e688", "#7ef0ad", "#c9fae0"]
-      },
-      "signal-warn": {
-        "role": "semantic",
-        "displayName": "校准琥珀黄",
-        "canonical": "#efb034",
-        "tonalRamp": ["#332409", "#523a0f", "#7a5818", "#a87922", "#efb034", "#f5c45e", "#f9da94", "#fdf0cf"]
+        "displayName": "鼠尾草绿",
+        "canonical": "#4ed48a",
+        "tonalRamp": ["#113120", "#1b4e33", "#29744d", "#3aa06b", "#4ed48a", "#6de2a1", "#9bedbf", "#d9f8e7"]
       },
       "signal-danger": {
         "role": "semantic",
-        "displayName": "静音过载红",
-        "canonical": "#ef535b",
-        "tonalRamp": ["#361013", "#571a1f", "#822830", "#b83a44", "#ef535b", "#f47980", "#f8a6ab", "#fcd9db"]
+        "displayName": "砖红信号",
+        "canonical": "#de5454",
+        "tonalRamp": ["#361212", "#571e1e", "#822d2d", "#b03e3e", "#de5454", "#e87676", "#f1a4a4", "#fadcdc"]
       }
     },
     "typographyMeta": {
-      "sans": { "displayName": "UI Sans", "purpose": "系统黑体，用于通道昵称、按钮、设置项、消息正文与提示标签。" },
-      "mono": { "displayName": "Tabular Mono", "purpose": "等宽数字与字符，用于 10 位房间码、延迟、丢包、码率、百分比与时间戳。" }
+      "sans": { "displayName": "UI Sans", "purpose": "主界面、标题、昵称、聊天内容与普通数字读数。" },
+      "mono": { "displayName": "Room Mono", "purpose": "仅用于 10 位口述房间码与按键徽标。" }
     },
     "shadows": [
-      { "name": "module-bevel", "value": "inset 0 1px 0 rgb(255 255 255 / 4.5%)", "purpose": "模块与按钮顶部 1px 倒角高光。" },
-      { "name": "well-recess", "value": "inset 0 1px 2px rgb(0 0 0 / 32%)", "purpose": "输入框、电平仪槽、准备井与扩展推子抽屉的内凹深度。" },
-      { "name": "modal-lift", "value": "inset 0 1px 0 rgb(255 255 255 / 5%), 0 24px 64px rgb(0 0 0 / 70%)", "purpose": "设置弹窗与离房弹层。" }
+      { "name": "card-soft", "value": "inset 0 1px 0 rgb(255 247 235 / 5%), 0 10px 28px rgb(0 0 0 / 26%)", "purpose": "客厅成员卡与入场面板的柔和深度。" },
+      { "name": "dock-float", "value": "inset 0 1px 0 rgb(255 247 235 / 6%), 0 14px 36px rgb(0 0 0 / 45%)", "purpose": "底部浮动控麦岛。" }
     ],
     "motion": [
-      { "name": "press", "value": "transform 0.06s ease-out (translateY(1px))", "purpose": "物理键帽按压微位移反馈。" },
-      { "name": "state", "value": "0.14s–0.15s ease-out", "purpose": "模块边框、说话态与悬浮交互过渡。" },
-      { "name": "meter", "value": "0.05s linear", "purpose": "分段电平 LED 实时响应。" }
+      { "name": "press", "value": "transform 0.08s ease-out (scale 0.97–0.98)", "purpose": "珊瑚主按钮、浮动键与消息卡片点击复制手感。" },
+      { "name": "state", "value": "0.15s ease-out", "purpose": "说话环、卡片背景态过渡。" }
     ],
     "breakpoints": [
-      { "name": "sm", "value": "640px", "purpose": "通道卡网格单列切换双列，顶栏文字显示。" },
-      { "name": "lg", "value": "1024px", "purpose": "语音主舞台 + 右侧伴随聊天双栏布局断点。" },
-      { "name": "xl", "value": "1280px", "purpose": "5–8 人三列网格及完整遥测指标显示。" }
+      { "name": "sm", "value": "640px", "purpose": "席位网格切换双列、控制岛横排。" },
+      { "name": "lg", "value": "1024px", "purpose": "左右非对称客厅大厅 & 语音舞台+伴随聊天双栏。" },
+      { "name": "xl", "value": "1280px", "purpose": "5–8 人自动切 3 列舞台。" }
     ]
   },
   "components": [
@@ -78,45 +76,43 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "单色冷白实体主键：加入房间、聊天有草稿时的发送键。",
+      "description": "陶土珊瑚橘主按键：加入房间、复制邀请、消息发送。",
       "html": "<button class=\"ds-btn-primary\">加入房间</button>",
-      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 18px; border-radius: 8px; background: #f0f2f6; color: #0c0d10; border: 1px solid rgb(255 255 255 / 40%); font-weight: 600; font-size: 14px; }"
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; height: 46px; padding: 0 22px; border-radius: 12px; background: #eb6e4b; color: #fffaf5; font-weight: 600; font-size: 15px; }"
     },
     {
-      "name": "Channel Card",
+      "name": "Lounge Seat Card",
       "kind": "card",
-      "refersTo": "channel-card",
-      "description": "队友语音通道卡：方圆角徽标 + 昵称/状态 + 24 段实时电平条 + 可展开增益推子。",
-      "html": "<article class=\"ds-channel\"><div>Kev · 正在说话</div></article>",
-      "css": ".ds-channel { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 10px; background: #171a20; border: 1px solid rgb(255 255 255 / 13%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 4.5%); color: #edf0f5; }"
+      "refersTo": "lounge-card",
+      "description": "大圆角暖炭席位卡：52px 圆形头像 + 顶部房主权限区 + 底部胶囊声浪条与独立个人音量按钮。",
+      "html": "<article class=\"ds-seat\">Kev · 正在说话</article>",
+      "css": ".ds-seat { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: 16px; background: #201e1b; color: #f4efe6; box-shadow: inset 0 1px 0 rgb(255 247 235 / 5%), 0 10px 28px rgb(0 0 0 / 26%); }"
     },
     {
-      "name": "Level Meter",
+      "name": "Capsule Sound Bar",
       "kind": "custom",
       "refersTo": null,
-      "description": "分段精密 PPM 电平条：灰白待机/磷光绿说话 -> 琥珀高亮(>72%) -> 红过载(>90%) + 琥珀垂直门限指针。",
+      "description": "连续胶囊声浪条：随语音力度平滑伸缩并带圆角琥珀 VAD 门限指针。",
       "html": "<div class=\"ds-meter\"></div>",
-      "css": ".ds-meter { position: relative; display: flex; height: 10px; gap: 2px; padding: 2px; border-radius: 4px; background: #111317; border: 1px solid rgb(255 255 255 / 7%); }"
+      "css": ".ds-meter { position: relative; height: 8px; border-radius: 999px; background: #1b1916; }"
     }
   ],
   "narrative": {
-    "northStar": "Pro-Audio Hardware Console",
-    "overview": "voicebox looks and behaves like dedicated dark-anodized desktop audio gear rather than a generic SaaS dashboard or AI chat template. Every surface has a mechanical job: the matte chassis drops behind recessed acoustic wells, hardware modules sit cleanly framed with crisp single-pixel top bevels, and color carries strictly functional meaning instead of atmospheric decoration.",
+    "northStar": "深夜聚会黑胶台 (Warm Charcoal Vinyl Lounge)",
+    "overview": "voicebox trades cold developer-console monochrome and AI-template boxiness for a warm, personal gaming living room (#151412 warm charcoal, #201e1b matte walnut modules, #eb6e4b terracotta coral primary accent, #e6ac3f warm lamp amber).",
     "keyCharacteristics": [
-      "Dark graphite layering (#0c0d10 -> #111317 -> #171a20 -> #20242c)",
-      "Monochrome chalk-white primary controls paired with strict signal semantics",
-      "Voice-first room topology with live per-channel PPM metering and right-hand companion chat"
+      "Warm charcoal tonal layers without 1px wireframe boxes",
+      "Coral terracotta & warm amber lamp personality",
+      "Click-to-copy chat messages, paste-any-URL room extraction, inline VAD threshold popover, and full mobile mic controls"
     ],
     "rules": [],
     "dos": [
-      "Do preserve 1px crisp surface borders and tabular-nums alignment on all numeric readouts.",
-      "Do keep peer moderation buttons mounted and accessible without hover-only hiding.",
-      "Do keep placeholder:font-sans placeholder:tracking-normal whenever styling monospaced inputs that carry Chinese placeholder copy."
+      "Do keep host controls separated top-right from personal volume controls on participant cards.",
+      "Do preserve full voice mode and live mic metering across desktop and mobile."
     ],
     "donts": [
-      "Don't introduce indigo, purple, gradient text, blurred neon rings, or ChatGPT-style floating prompt boxes.",
-      "Don't wrap status metrics in rounded-full pill capsules or place border-t hairlines between every consecutive control row.",
-      "Don't remove required E2E anchors."
+      "Don't duplicate self avatar/meter in the bottom control dock.",
+      "Don't truncate pasted invite URLs with maxlength=10 on the room code input."
     ]
   }
 }

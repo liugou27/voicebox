@@ -1,32 +1,28 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-// level、threshold 均为 0–1。
+// level、threshold 均为 0–1。不使用像素方格示波器，采用温润的连续声浪胶囊条。
 const props = withDefaults(
   defineProps<{
     level: number
     speaking?: boolean
     threshold?: number
-    ticks?: number
     muted?: boolean
     compact?: boolean
   }>(),
-  { speaking: false, threshold: undefined, ticks: 40, muted: false, compact: false },
+  { speaking: false, threshold: undefined, muted: false, compact: false },
 )
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
-const lit = computed(() => (props.muted ? 0 : Math.round(clamp(props.level) * props.ticks)))
+const pct = computed(() => (props.muted ? 0 : Math.round(clamp(props.level) * 100)))
 const markPct = computed(() =>
-  props.threshold === undefined ? null : Math.min(98, Math.max(2, clamp(props.threshold) * 100)),
+  props.threshold === undefined ? null : Math.min(96, Math.max(4, clamp(props.threshold) * 100)),
 )
-
-function toneClass(index: number): string {
-  if (index > lit.value) return ''
-  const ratio = index / props.ticks
-  if (ratio > 0.9) return 'lit-clip'
-  if (ratio > 0.72) return 'lit-hot'
-  return props.speaking ? 'lit-speak' : 'lit-idle'
-}
+const fillColor = computed(() => {
+  if (pct.value > 88) return 'var(--color-danger)'
+  if (props.speaking) return 'var(--color-speak)'
+  return 'var(--color-warn)'
+})
 </script>
 
 <template>
@@ -35,59 +31,51 @@ function toneClass(index: number): string {
     :class="compact && 'is-compact'"
     role="meter"
     aria-label="麦克风音量"
-    :aria-valuenow="Math.round(clamp(level) * 100)"
+    :aria-valuenow="pct"
     aria-valuemin="0"
     aria-valuemax="100"
   >
-    <span v-for="i in ticks" :key="i" class="tick" :class="toneClass(i)" />
-    <span v-if="markPct !== null" class="needle" :style="{ left: `${markPct}%` }" aria-hidden="true" />
+    <div
+      class="meter-fill"
+      :style="{ width: `${pct}%`, backgroundColor: fillColor }"
+    />
+    <span
+      v-if="markPct !== null"
+      class="meter-pin"
+      :style="{ left: `${markPct}%` }"
+      aria-hidden="true"
+    />
   </div>
 </template>
 
 <style scoped>
 .meter {
   position: relative;
-  display: flex;
-  align-items: center;
-  height: 10px;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 4px;
+  height: 8px;
+  width: 100%;
+  border-radius: 999px;
   background-color: var(--color-well);
-  border: 1px solid var(--color-line);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 28%);
 }
 .meter.is-compact {
-  height: 7px;
-  gap: 1.5px;
-  padding: 1.5px;
+  height: 6px;
 }
-.tick {
-  flex: 1;
+.meter-fill {
   height: 100%;
-  border-radius: 1px;
-  background-color: rgb(255 255 255 / 7%);
-  transition: background-color 0.05s linear;
+  border-radius: 999px;
+  transition:
+    width 0.08s ease-out,
+    background-color 0.14s ease-out;
 }
-.tick.lit-idle {
-  background-color: #9ba5b8;
-}
-.tick.lit-speak {
-  background-color: var(--color-speak-text);
-}
-.tick.lit-hot {
-  background-color: var(--color-warn);
-}
-.tick.lit-clip {
-  background-color: var(--color-danger);
-}
-.needle {
+.meter-pin {
   position: absolute;
-  top: -2px;
-  bottom: -2px;
-  width: 2px;
-  border-radius: 1px;
+  top: -3px;
+  bottom: -3px;
+  width: 4px;
+  border-radius: 999px;
   background-color: var(--color-warn);
   transform: translateX(-50%);
+  box-shadow: 0 0 0 1.5px var(--color-surface);
   pointer-events: none;
 }
 </style>

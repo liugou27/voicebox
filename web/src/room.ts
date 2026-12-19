@@ -16,8 +16,17 @@ export function createRoomCode(): string {
   return Array.from(words, (w) => ALPHABET[w % ALPHABET.length]).join('')
 }
 
+/** 兼容直接输入房间码、带空格/连字符口述码，或整段邀请链接 `/r/{code}`。 */
 export function normalizeRoom(input: string): string {
-  return input.trim().toUpperCase().replace(/\s+/g, '')
+  const trimmed = input.trim()
+  const urlMatch = trimmed.match(/\/r\/([A-Za-z0-9]{10})(?:[/?#]|$)/)
+  if (urlMatch) return urlMatch[1].toUpperCase()
+  const compact = trimmed.toUpperCase().replace(/[\s-]+/g, '')
+  if (compact.length > 10) {
+    const token = compact.match(/[A-HJ-KM-NP-Z2-7]{10}/)
+    if (token) return token[0]
+  }
+  return compact
 }
 
 export function normalizeNick(input: string): string {

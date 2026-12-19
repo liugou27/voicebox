@@ -1,21 +1,20 @@
 ---
 name: voicebox
-description: "Anodized dark-graphite pro-audio console for zero-login gaming voice squads"
+description: "Warm charcoal & vinyl-lounge dark UI for zero-login gaming voice parties"
 colors:
-  chassis-bg: "#0c0d10"
-  recessed-well: "#111317"
-  module-surface: "#171a20"
-  raised-key: "#20242c"
-  overlay-surface: "#272b35"
-  chalk-accent: "#f0f2f6"
-  chalk-ink: "#0c0d10"
-  primary-ink: "#edf0f5"
-  secondary-ink: "#9ca3b0"
-  muted-ink: "#6c7382"
-  signal-speak: "#28d170"
-  signal-speak-bright: "#45e688"
-  signal-warn: "#efb034"
-  signal-danger: "#ef535b"
+  chassis-bg: "#151412"
+  recessed-well: "#1b1916"
+  module-surface: "#201e1b"
+  raised-key: "#2a2622"
+  overlay-surface: "#35302b"
+  coral-accent: "#eb6e4b"
+  coral-ink: "#fffaf5"
+  warm-lamp: "#e6ac3f"
+  primary-ink: "#f4efe6"
+  secondary-ink: "#b5aca0"
+  muted-ink: "#837a6f"
+  signal-speak: "#4ed48a"
+  signal-danger: "#de5454"
 typography:
   sans:
     fontFamily: "-apple-system, BlinkMacSystemFont, PingFang SC, HarmonyOS Sans SC, MiSans, Microsoft YaHei UI, Microsoft YaHei, Noto Sans SC, sans-serif"
@@ -24,112 +23,80 @@ typography:
     lineHeight: 1.5
   mono:
     fontFamily: "ui-monospace, SF Mono, JetBrains Mono, Menlo, Consolas, monospace"
-    fontSize: "12px"
+    fontSize: "14px"
     fontWeight: 600
     lineHeight: 1.4
 rounded:
-  xs: "4px"
-  sm: "6px"
-  md: "8px"
-  lg: "10px"
-  panel: "11px"
+  sm: "9px"
+  md: "11px"
+  lg: "16px"
+  full: "999px"
 spacing:
-  tight: "8px"
+  tight: "10px"
   base: "14px"
-  module: "16px"
+  module: "20px"
 components:
   button-primary:
-    backgroundColor: "{colors.chalk-accent}"
-    textColor: "{colors.chalk-ink}"
+    backgroundColor: "{colors.coral-accent}"
+    textColor: "{colors.coral-ink}"
     rounded: "{rounded.md}"
-    padding: "0 18px"
-    height: "42px"
+    padding: "0 22px"
+    height: "46px"
   button-secondary:
     backgroundColor: "{colors.raised-key}"
     textColor: "{colors.primary-ink}"
     rounded: "{rounded.sm}"
-    padding: "0 13px"
-    height: "36px"
-  channel-card:
+    padding: "0 15px"
+    height: "38px"
+  lounge-card:
     backgroundColor: "{colors.module-surface}"
     textColor: "{colors.primary-ink}"
     rounded: "{rounded.lg}"
-    padding: "14px"
+    padding: "16px"
 ---
 
 # Design System: voicebox
 
 ## Overview
 
-**Creative North Star: "Pro-Audio Hardware Console"**
+**Creative North Star: "深夜聚会黑胶台 (Warm Charcoal Vinyl Lounge)"**
 
-voicebox looks and behaves like dedicated dark-anodized desktop audio gear rather than a generic SaaS dashboard or AI chat template. Every surface has a mechanical job: the matte chassis drops behind recessed acoustic wells, hardware modules sit cleanly framed with crisp single-pixel top bevels, and color carries strictly functional meaning instead of atmospheric decoration.
-
-The interface explicitly rejects generic AI dark-mode conventions: zero blurple/indigo buttons or gradients, zero glowing neon borders, zero pill-badge soup in toolbars, zero horizontal divider hairlines between every form row, and zero chatbot-style prompt boxes.
+voicebox trades cold developer-console monochrome and AI-template boxiness for a warm, personal gaming living room (`#151412` warm charcoal, `#201e1b` matte walnut modules, `#eb6e4b` terracotta coral primary accent, `#e6ac3f` warm lamp amber). Surfaces separate by warm tonal steps and soft shadows rather than `1px` white wireframes.
 
 **Key Characteristics:**
-- Dark graphite layering (`#0c0d10` chassis -> `#111317` recessed wells -> `#171a20` modules -> `#20242c` raised controls).
-- Monochrome chalk-white primary controls paired with strict signal semantics.
-- Voice-first room topology: 2–8 teammate audio channels take center stage with live per-channel PPM metering, while ephemeral text chat sits in a compact right-hand column.
+- Warm charcoal hierarchy (`#151412` ground -> `#1b1916` wells & lounge chat -> `#201e1b` cards & floating control dock -> `#2a2622` raised controls).
+- Human-centered typography: native sans-serif carries UI copy, chat, timestamps, and percentages (`tabular-nums`); monospace stays scoped to spoken 10-char room codes.
+- Cohesive, generous geometry (`16px` cards/docks, `10px–12px` buttons/inputs, circular `999px` avatars & smooth fluid capsule sound bars).
 
 ## Colors
 
-Restrained neutral graphite surfaces paired with crisp monochrome interactive keys and strict audio signal colors.
-
-### Neutral Surfaces & Inks
-- **Chassis Ground** (`#0c0d10`): Root viewport floor behind lobby and room stage.
-- **Recessed Well** (`#111317`): Form inputs, meter housings, pre-flight mic bay, inline volume fader drawer, and right-hand chat column.
-- **Module Surface** (`#171a20`): Launcher chassis, teammate channel cards, top status bar, and bottom audio control deck.
-- **Raised Key** (`#20242c`) / **Overlay Surface** (`#272b35`): Secondary buttons, active segmented rocker tabs, transport keys, and toast notifications.
-- **Inks**: Primary `#edf0f5`, secondary `#9ca3b0`, muted `#6c7382`, inactive `#4a505c`.
-
-### Primary & Signal Roles
-- **Chalk Key** (`#f0f2f6` bg / `#0c0d10` ink): Reserved exclusively for the primary launch CTA (`加入房间`), active message send state, and recording keybind button.
-- **Phosphor Speak** (`#28d170` / `#45e688`): Exclusively live voice transmission, speaking perimeter frame, active mic LED pips, and low-latency (<80 ms) telemetry.
-- **Calibrated Amber** (`#efb034`): Exclusively VAD threshold needle, hot meter zone (`>72%`), host crown, deafened lock, and reconnecting state.
-- **Signal Crimson** (`#ef535b`): Exclusively muted mic deck key, clipping meter zone (`>90%`), room-full / disconnected errors, and kick/mute actions.
+- **Ground & Surfaces**: `#151412` chassis, `#1b1916` recessed wells and right-hand chat bay, `#201e1b` seat cards / floating control island / join form, `#2a2622` secondary keys and active segmented options, `#35302b` overlay hover/toast.
+- **Inks**: Warm ivory `#f4efe6`, sandstone secondary `#b5aca0`, muted `#837a6f`, dim `#595249`.
+- **Accents & Signals**:
+  - **Terracotta Coral** (`#eb6e4b` / hover `#f27e5d` / ink `#fffaf5`): Primary CTA (`加入房间`), chat send, switches, sliders.
+  - **Warm Amber** (`#e6ac3f`): Host crown, VAD threshold marker needle, deafened lock, reconnecting state.
+  - **Sage Speak Green** (`#4ed48a` / bright `#6de2a1`): Active voice rings, live level bar, connected latency.
+  - **Brick Red** (`#de5454`): Muted mic key, kick action, overload signal, room-full/error alerts.
 
 ## Typography
 
-**Body / UI Sans & Tabular Mono:** Native system CJK sans stack for fast zero-download rendering, paired with monospace tabular figures for room codes (`[A-HJ-KM-NP-Z2-7]{10}`), timestamps, RTT, packet loss, bitrate, and percentages.
-
-### Hierarchy
-- **Brand / Modal Title** (`14px`, weight `600`, tight tracking): Launcher header, settings dialog title.
-- **Channel Nickname** (`14px`, weight `600`): Participant module header.
-- **Body / Chat Copy** (`13px`, line-height `1.45`–`1.5`): Chat messages, settings descriptions, compact form controls (`36px`–`38px` height).
-- **Mono Telemetry & Readouts** (`11px`–`12px`, `tabular-nums`): Room occupancy, latency, timestamps, threshold numbers, and gain percentages.
+Clean CJK sans-serif hierarchy (`26px–30px` lobby headline, `18px` room stage title, `15px` teammate names, `13px–14px` body & chat). Monospace (`JetBrains Mono / SF Mono`) is strictly reserved for the 10-character spoken room code and keycap/latency details.
 
 ## Layout
 
-- **Join Lobby (`JoinPage.vue`)**: Centered compact desktop launcher (`max-w-[468px]`) containing top bezel bar, room code & live 8-pip occupancy preview, nickname field, embedded acoustic pre-flight well (mode rocker + 38-LED meter + loopback/mic check), dual toggle strip, and full-width chalk CTA.
-- **Voice Room (`RoomPage.vue`)**:
-  - Top bar (`48px`): Room status dot, room code, single copy-invite action, inline pipe-delimited telemetry readout (`1/8 人 | 39 ms | 丢包 0% | ↓34 ↑24 kbps`), and leave action.
-  - Desktop (`>= 1024px`): Left column pairs the Voice Squad Stage (`grid-cols-1 sm:grid-cols-2` for `<=4` members inside `max-w-[920px]`, expanding to `xl:grid-cols-3` inside `max-w-[1160px]` for `5–8` members, `items-start` so expanding one peer fader never stretches sibling cards) above a single-row bottom hardware audio deck (`Avatar` + status, mode segmented rocker + 26-LED mic meter, `开麦中`/`已静音` + `拒听` + `设置` switches); right column is the fixed-width (`340px` / `364px`) ephemeral `ChatPanel`.
-  - Mobile (`< 1024px`): Top segmented switcher (`成员 N` | `聊天`) with RTT readout, single-column scrollable list/chat, and bottom compact dock.
+- **Lobby (`JoinPage.vue`)**: Asymmetric living-room split (`max-w-[840px]`): left greeting & live room ticket (with paste-any-URL code extraction and 8-dot occupancy preview); right fast-path join form (`昵称` + `房间码或邀请链接` + primary `加入房间` CTA above the recessed audio pre-flight well).
+- **Room (`RoomPage.vue`)**:
+  - Compact top bar (`56px`) with live status dot, grouped room code + `邀请队友`, collapsible network telemetry pill (`data-testid="net-stats"`), and `离开`.
+  - Centered lounge seat grid (`my-auto`, `1–4` members 2-col inside `max-w-[780px]`, `5–8` members up to 3-col inside `max-w-[1060px]`, `items-start`). Host moderation (`静音` / `移出`) stays isolated top-right while personal volume control sits beside each teammate's live sound bar at bottom.
+  - **Floating Party Control Island** at bottom without duplicating self-card avatar/name; includes full mode switcher, inline VAD threshold calibration popover (`门限`), real-time mic bar, and transport keys across both desktop and mobile (`<1024px`).
+  - **Right-hand Companion Chat (`ChatPanel.vue`)**: Recessed `#1b1916` rounded lounge column with click-to-copy messages (`已复制` feedback).
 
-## Elevation & Depth
+## Components & Elevation
 
-Surface contrast comes from recessed wells (`inset 0 1px 2px rgb(0 0 0 / 32%)`) versus framed hardware modules (`1px solid rgb(255 255 255 / 13%)` + subtle `inset 0 1px 0 rgb(255 255 255 / 4.5%)`), rather than blurry drop shadows or colored neon halos. Only modal overlays and toasts carry deep structural drop shadows (`0 24px 64px rgb(0 0 0 / 70%)`).
-
-## Shapes
-
-- **Channel & Control Geometry**: Hardware squircle avatars (`9px` radius), channel cards (`10px`), launcher bezel (`11px`), standard controls & wells (`7px`–`8px`), compact chips & keycaps (`5px`–`6px`), and precision meter ticks (`1px` inside `4px` housing).
-
-## Components
-
-- **ParticipantCard**: Displays squircle `Avatar`, nickname, host crown (`warn`), inline bordered `我` micro-tag, quick host/volume controls, live status dot, compact 24-LED `LevelMeter` wired to real local/remote audio RMS, and expandable inline gain fader drawer (`0%–200%`). Speaking state switches border to `border-speak/70` and surface tint to `bg-speak-soft/65`.
-- **LevelMeter**: Calibrated segmented LED bar (`24–40` ticks) transitioning from idle steel (`#9ba5b8`) / phosphor speak (`#45e688`) to hot amber (`>72%`) and clip crimson (`>90%`), with a vertical `2px` amber needle for VAD threshold.
-- **Segmented**: Recessed rocker group (`bg-well`) with lifted keycap active option (`bg-raised` + subtle top highlight).
-- **ChatPanel**: Compact flush header (`40px`), single-line terminal system logs (`HH:MM + message`), tight message rows (`28px` squircle avatars + copy button on hover), and a flush bottom input strip (`textarea` + crisp `发送` button).
+- Tonal layering + soft shadows (`0 10px 28px rgb(0 0 0 / 26%)` on cards, `0 14px 36px rgb(0 0 0 / 45%)` on floating dock) + `inset 0 1px 0 rgb(255 247 235 / 5%)` top warm edge instead of harsh border wireframes.
+- Fluid capsule `LevelMeter` replaces blocky square oscilloscope grids.
 
 ## Do's and Don'ts
 
-### Do:
-- **Do** preserve `1px` crisp surface borders and `tabular-nums` alignment on all numeric readouts.
-- **Do** keep peer moderation buttons (`本地音量`, `静音`, `移出`) mounted and accessible without hover-only hiding.
-- **Do** keep `placeholder:font-sans placeholder:tracking-normal` whenever styling monospaced inputs that carry Chinese placeholder copy.
-
-### Don't:
-- **Don't** introduce indigo, purple, gradient text, blurred neon rings, or ChatGPT-style floating prompt boxes.
-- **Don't** wrap status metrics in `rounded-full` pill capsules or place `border-t` hairlines between every consecutive control row.
-- **Don't** remove required E2E anchors (`昵称`, `加入房间`, `移出`, `当前在线 1 / 8 人`, `你已被移出房间`, `room`, `card`, `chat-input`, `chat-list`, `left-message`, `data-state`, `data-self`, `data-host`).
+- **Do** keep `normalizeRoom` extracting 10-char codes from pasted invite URLs/spaces and preserve every E2E test anchor (`昵称`, `加入房间`, `移出`, `当前在线 1 / 8 人`, `你已被移出房间`, `room`, `card`, `chat-input`, `chat-list`, `left-message`, `data-state`, `data-self`, `data-host`).
+- **Don't** duplicate self avatar/meter in the bottom dock, hide mobile mic controls, or reintroduce cold `#0c0d10` / blurple / 1px wireframe boxes.

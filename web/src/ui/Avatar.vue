@@ -1,8 +1,8 @@
 <script lang="ts">
-// 收敛为硬件通路标记色：用于头像通道徽标和聊天气泡人名，高可读低刺眼。
-const COLORS = ['#6ad1a6', '#e0a458', '#6fb2e8', '#e57b88', '#a896e8', '#c6c963', '#5ec2cc', '#d98f6c']
+// 温暖有亲和力的个人开黑色彩体系，摆脱发乌工具风。
+const COLORS = ['#eb6e4b', '#e6ac3f', '#4ed48a', '#5ec2b6', '#e2819b', '#a892e6', '#d89b52', '#73a8e5']
 
-/** 昵称 -> 固定通道色 */
+/** 昵称 -> 固定个人色 */
 export function nameColor(name: string): string {
   let h = 0
   for (const c of name || '?') h = (h * 31 + c.charCodeAt(0)) >>> 0
@@ -14,7 +14,7 @@ export function nameColor(name: string): string {
 import { computed } from 'vue'
 
 const props = withDefaults(defineProps<{ name: string; size?: number; speaking?: boolean }>(), {
-  size: 38,
+  size: 44,
   speaking: false,
 })
 
@@ -24,16 +24,15 @@ const style = computed(() => ({
   width: `${props.size}px`,
   height: `${props.size}px`,
   fontSize: `${Math.round(props.size * 0.42)}px`,
-  color: tone.value,
-  backgroundColor: `color-mix(in srgb, ${tone.value} 14%, #111317)`,
-  borderColor: props.speaking ? 'var(--color-speak)' : `color-mix(in srgb, ${tone.value} 34%, transparent)`,
+  color: '#fffaf5',
+  backgroundColor: `color-mix(in srgb, ${tone.value} 72%, #241f1c)`,
 }))
 </script>
 
 <template>
   <span
-    class="relative inline-grid shrink-0 select-none place-items-center rounded-[9px] border font-semibold transition-[border-color,box-shadow] duration-150"
-    :class="speaking && 'shadow-[0_0_0_2px_rgba(40,209,112,0.22)]'"
+    class="relative inline-grid shrink-0 select-none place-items-center rounded-full font-semibold transition-[box-shadow,transform] duration-150"
+    :class="speaking ? 'ring-2 ring-speak ring-offset-2 ring-offset-surface' : 'ring-1 ring-white/10'"
     :style="style"
     aria-hidden="true"
   >

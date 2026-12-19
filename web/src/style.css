@@ -4,37 +4,37 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
-  /* 专业音频设备深石墨层阶：机箱底 -> 凹槽仪表面 -> 模块表面 -> 抬升按键 */
-  --color-bg: #0c0d10;
-  --color-well: #111317;
-  --color-surface: #171a20;
-  --color-raised: #20242c;
-  --color-overlay: #272b35;
+  /* 方向 C · 私人聚会黑胶台：暖炭磨砂底 -> 温润石板 -> 暖木抬升面 */
+  --color-bg: #151412;
+  --color-well: #1b1916;
+  --color-surface: #201e1b;
+  --color-raised: #2a2622;
+  --color-overlay: #35302b;
 
-  --color-line: rgb(255 255 255 / 7%);
-  --color-line-strong: rgb(255 255 255 / 13%);
-  --color-recess: rgb(0 0 0 / 55%);
+  --color-line: rgb(244 239 230 / 6%);
+  --color-line-strong: rgb(244 239 230 / 12%);
 
-  --color-ink: #edf0f5;
-  --color-ink-2: #9ca3b0;
-  --color-ink-3: #6c7382;
-  --color-ink-off: #4a505c;
+  --color-ink: #f4efe6;
+  --color-ink-2: #b5aca0;
+  --color-ink-3: #837a6f;
+  --color-ink-off: #595249;
 
-  /* 高对比单色硬件主交互，彻底摒弃 AI 蓝紫 */
-  --color-accent: #f0f2f6;
-  --color-accent-hover: #ffffff;
-  --color-accent-ink: #0c0d10;
-  --color-accent-soft: rgb(240 242 246 / 10%);
-  --color-accent-text: #d8dde6;
+  /* 陶土珊瑚橘主强调色 + 暖灯琥珀辅色，告别冷调蓝紫与死灰 */
+  --color-accent: #eb6e4b;
+  --color-accent-hover: #f27e5d;
+  --color-accent-ink: #fffaf5;
+  --color-accent-soft: rgb(235 110 75 / 15%);
+  --color-accent-text: #f69a7e;
 
-  /* 功能信号色：说话=磷光绿，门限/重连=琥珀，静音/踢出/过载=信号红 */
-  --color-speak: #28d170;
-  --color-speak-text: #45e688;
-  --color-speak-soft: rgb(40 209 112 / 11%);
-  --color-danger: #ef535b;
-  --color-danger-soft: rgb(239 83 91 / 14%);
-  --color-warn: #efb034;
-  --color-warn-soft: rgb(239 176 52 / 13%);
+  --color-warn: #e6ac3f;
+  --color-warn-soft: rgb(230 172 63 / 15%);
+
+  /* 说话鼠尾草绿与砖红静音 */
+  --color-speak: #4ed48a;
+  --color-speak-text: #6de2a1;
+  --color-speak-soft: rgb(78 212 138 / 12%);
+  --color-danger: #de5454;
+  --color-danger-soft: rgb(222 84 84 / 15%);
 }
 
 @layer base {
@@ -58,11 +58,11 @@
     text-rendering: optimizeLegibility;
   }
   ::selection {
-    background-color: var(--color-ink);
-    color: var(--color-bg);
+    background-color: var(--color-accent);
+    color: var(--color-accent-ink);
   }
   :focus-visible {
-    outline: 2px solid var(--color-accent-text);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
   button:not(:disabled),
@@ -71,7 +71,7 @@
   }
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgb(255 255 255 / 14%) transparent;
+    scrollbar-color: rgb(244 239 230 / 14%) transparent;
   }
   ::-webkit-scrollbar {
     width: 6px;
@@ -81,28 +81,34 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background-color: rgb(255 255 255 / 14%);
+    background-color: rgb(244 239 230 / 14%);
     border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: rgb(255 255 255 / 24%);
+    background-color: rgb(244 239 230 / 26%);
   }
 }
 
 @layer components {
-  /* 模块容器：清晰单层边界 + 顶部 1px 金属倒角高光 */
-  .hw-panel {
+  /* 温润体块：主要靠色阶与柔和底影区隔，不做死板白线描边盒 */
+  .lounge-card {
     background-color: var(--color-surface);
-    border: 1px solid var(--color-line-strong);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 4.5%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 247 235 / 5%),
+      0 10px 28px rgb(0 0 0 / 26%);
   }
-  .hw-well {
+  .lounge-well {
     background-color: var(--color-well);
-    border: 1px solid var(--color-line);
-    box-shadow: inset 0 1px 2px rgb(0 0 0 / 32%);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 28%);
+  }
+  .lounge-dock {
+    background-color: var(--color-surface);
+    box-shadow:
+      inset 0 1px 0 rgb(255 247 235 / 6%),
+      0 14px 36px rgb(0 0 0 / 45%);
   }
 
-  /* 硬件键帽提示 */
+  /* 键帽徽标 */
   .kbd-cap {
     display: inline-flex;
     align-items: center;
@@ -110,49 +116,45 @@
     min-width: 22px;
     height: 20px;
     padding: 0 6px;
-    border-radius: 5px;
+    border-radius: 6px;
     background-color: var(--color-well);
-    border: 1px solid var(--color-line-strong);
-    box-shadow: 0 1px 0 rgb(0 0 0 / 50%);
-    font-family: var(--font-mono);
     font-size: 11px;
-    font-weight: 500;
+    font-weight: 600;
     line-height: 1;
     color: var(--color-ink-2);
   }
 
-  /* 按钮：单色高对比实体键 + 二级金属键 */
+  /* 按钮：温润手感与大圆角 */
   .btn {
     display: inline-flex;
-    height: 36px;
+    height: 38px;
     align-items: center;
     justify-content: center;
     gap: 7px;
-    padding: 0 13px;
-    border-radius: 7px;
+    padding: 0 15px;
+    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
     user-select: none;
     transition:
-      background-color 0.14s ease-out,
-      border-color 0.14s ease-out,
-      color 0.14s ease-out,
-      transform 0.06s ease-out,
-      opacity 0.14s ease-out;
+      background-color 0.16s ease-out,
+      color 0.16s ease-out,
+      transform 0.08s ease-out,
+      opacity 0.16s ease-out;
   }
   .btn:active:not(:disabled) {
-    transform: translateY(1px);
+    transform: scale(0.98);
   }
   .btn:disabled {
-    opacity: 0.36;
+    opacity: 0.38;
     cursor: not-allowed;
   }
   .btn-primary {
     background-color: var(--color-accent);
     color: var(--color-accent-ink);
-    border: 1px solid rgb(255 255 255 / 40%);
     font-weight: 600;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%);
   }
   .btn-primary:hover:not(:disabled) {
     background-color: var(--color-accent-hover);
@@ -160,68 +162,63 @@
   .btn-secondary {
     background-color: var(--color-raised);
     color: var(--color-ink);
-    border: 1px solid var(--color-line-strong);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
+    box-shadow: inset 0 1px 0 rgb(255 247 235 / 5%);
   }
   .btn-secondary:hover:not(:disabled) {
     background-color: var(--color-overlay);
-    border-color: rgb(255 255 255 / 20%);
   }
   .btn-ghost {
     background-color: transparent;
     color: var(--color-ink-2);
-    border: 1px solid transparent;
   }
   .btn-ghost:hover:not(:disabled) {
-    background-color: rgb(255 255 255 / 6%);
+    background-color: rgb(244 239 230 / 7%);
     color: var(--color-ink);
   }
   .btn-danger {
     background-color: var(--color-danger-soft);
     color: var(--color-danger);
-    border: 1px solid rgb(239 83 91 / 32%);
   }
   .btn-danger:hover:not(:disabled) {
-    background-color: rgb(239 83 91 / 22%);
+    background-color: rgb(222 84 84 / 24%);
   }
   .btn-signal {
     background-color: var(--color-speak-soft);
     color: var(--color-speak-text);
-    border: 1px solid rgb(40 209 112 / 34%);
   }
   .btn-signal:hover:not(:disabled) {
-    background-color: rgb(40 209 112 / 18%);
+    background-color: rgb(78 212 138 / 20%);
   }
   .btn-sm {
-    height: 30px;
-    padding: 0 10px;
-    border-radius: 6px;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 9px;
     font-size: 12px;
   }
   .btn-lg {
-    height: 42px;
-    padding: 0 18px;
-    border-radius: 8px;
-    font-size: 14px;
+    height: 46px;
+    padding: 0 22px;
+    border-radius: 12px;
+    font-size: 15px;
     font-weight: 600;
   }
 
-  /* 图标按钮 */
+  /* 图标按钮（最小保证 32–34px，便于点击不误触） */
   .icon-btn {
     display: inline-grid;
-    width: 30px;
-    height: 30px;
+    width: 34px;
+    height: 34px;
     flex: none;
     place-items: center;
-    border-radius: 6px;
+    border-radius: 9px;
     color: var(--color-ink-2);
     transition:
-      background-color 0.14s ease-out,
-      color 0.14s ease-out,
-      opacity 0.14s ease-out;
+      background-color 0.15s ease-out,
+      color 0.15s ease-out,
+      opacity 0.15s ease-out;
   }
   .icon-btn:hover:not(:disabled) {
-    background-color: rgb(255 255 255 / 8%);
+    background-color: rgb(244 239 230 / 8%);
     color: var(--color-ink);
   }
   .icon-btn:disabled {
@@ -232,143 +229,133 @@
     background-color: var(--color-danger-soft);
     color: var(--color-danger);
   }
-  .icon-btn-sm {
-    width: 26px;
-    height: 26px;
-    border-radius: 6px;
-  }
 
-  /* 底部音频控制台按键 */
+  /* 控麦浮动岛按键 */
   .deck-key {
     display: inline-flex;
-    height: 34px;
+    height: 40px;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 0 11px;
-    border-radius: 7px;
+    gap: 7px;
+    padding: 0 14px;
+    border-radius: 11px;
     background-color: var(--color-raised);
-    border: 1px solid var(--color-line-strong);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
     color: var(--color-ink);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
     user-select: none;
     transition:
-      background-color 0.14s ease-out,
-      border-color 0.14s ease-out,
-      color 0.14s ease-out,
-      transform 0.06s ease-out,
-      opacity 0.14s ease-out;
+      background-color 0.15s ease-out,
+      color 0.15s ease-out,
+      transform 0.08s ease-out,
+      opacity 0.15s ease-out;
   }
   .deck-key:hover:not(:disabled) {
     background-color: var(--color-overlay);
-    border-color: rgb(255 255 255 / 20%);
   }
   .deck-key:active:not(:disabled) {
-    transform: translateY(1px);
+    transform: scale(0.97);
   }
   .deck-key:disabled {
     opacity: 0.36;
     cursor: not-allowed;
   }
+  .deck-key-live {
+    background-color: var(--color-speak-soft);
+    color: var(--color-speak-text);
+  }
+  .deck-key-live:hover:not(:disabled) {
+    background-color: rgb(78 212 138 / 20%);
+  }
   .deck-key-muted {
     background-color: var(--color-danger);
-    border-color: rgb(255 255 255 / 20%);
     color: #fff;
   }
   .deck-key-muted:hover:not(:disabled) {
-    background-color: #f4666d;
-    border-color: rgb(255 255 255 / 28%);
+    background-color: #e66565;
   }
   .deck-key-warn {
     background-color: var(--color-warn-soft);
-    border-color: rgb(239 176 52 / 40%);
     color: var(--color-warn);
   }
   .deck-key-warn:hover:not(:disabled) {
-    background-color: rgb(239 176 52 / 22%);
+    background-color: rgb(230 172 63 / 24%);
   }
   .deck-key-icon {
-    width: 34px;
+    width: 40px;
     padding: 0;
   }
 
-  /* 凹槽输入框 */
+  /* 温润内凹输入框 */
   .field {
     width: 100%;
-    height: 38px;
-    padding: 0 12px;
-    border-radius: 7px;
+    height: 42px;
+    padding: 0 13px;
+    border-radius: 11px;
     background-color: var(--color-well);
     color: var(--color-ink);
-    border: 1px solid var(--color-line-strong);
-    box-shadow: inset 0 1px 2px rgb(0 0 0 / 35%);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 28%);
     outline: none;
-    font-size: 13px;
+    font-size: 14px;
     transition:
-      border-color 0.14s ease-out,
-      box-shadow 0.14s ease-out;
+      background-color 0.15s ease-out,
+      box-shadow 0.15s ease-out;
   }
   .field::placeholder {
     color: var(--color-ink-3);
   }
   .field:hover:not(:disabled) {
-    border-color: rgb(255 255 255 / 22%);
+    background-color: #1f1c19;
   }
   .field:focus,
   .field:focus:hover {
-    border-color: var(--color-accent-text);
+    background-color: #1f1c19;
     box-shadow:
-      inset 0 1px 2px rgb(0 0 0 / 35%),
-      0 0 0 2px rgb(240 242 246 / 14%);
+      inset 0 0 0 1.5px var(--color-accent),
+      0 0 0 3px var(--color-accent-soft);
   }
   .field:disabled {
     opacity: 0.45;
   }
   select.field {
     appearance: none;
-    padding-right: 32px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%239ca3b0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    padding-right: 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%23b5aca0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: right 10px center;
+    background-position: right 11px center;
   }
 
-  /* 机械拨动开关 */
+  /* 开关 */
   .switch {
     appearance: none;
     position: relative;
-    width: 34px;
-    height: 18px;
+    width: 38px;
+    height: 22px;
     flex: none;
     margin: 0;
     border-radius: 999px;
-    background-color: var(--color-well);
-    border: 1px solid var(--color-line-strong);
-    transition:
-      background-color 0.16s ease-out,
-      border-color 0.16s ease-out;
+    background-color: var(--color-raised);
+    transition: background-color 0.18s ease-out;
   }
   .switch::after {
     content: "";
     position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 12px;
-    height: 12px;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
     border-radius: 999px;
     background-color: var(--color-ink-2);
     transition:
-      transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
-      background-color 0.16s ease-out;
+      transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 0.18s ease-out;
   }
   .switch:checked {
-    background-color: var(--color-speak);
-    border-color: rgb(40 209 112 / 60%);
+    background-color: var(--color-accent);
   }
   .switch:checked::after {
-    background-color: #09180f;
+    background-color: var(--color-accent-ink);
     transform: translateX(16px);
   }
   .switch:disabled {
@@ -376,29 +363,26 @@
     cursor: not-allowed;
   }
 
-  /* 分段翘板选择 */
+  /* 胶囊分段选择器 */
   .seg {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
-    gap: 2px;
+    gap: 3px;
     padding: 3px;
-    border-radius: 8px;
+    border-radius: 11px;
     background-color: var(--color-well);
-    border: 1px solid var(--color-line);
-    box-shadow: inset 0 1px 2px rgb(0 0 0 / 32%);
   }
   .seg-item {
-    padding: 5px 10px;
-    border-radius: 5px;
+    padding: 6px 10px;
+    border-radius: 8px;
     font-size: 12px;
     font-weight: 500;
     color: var(--color-ink-3);
     white-space: nowrap;
     transition:
-      background-color 0.14s ease-out,
-      color 0.14s ease-out,
-      box-shadow 0.14s ease-out;
+      background-color 0.15s ease-out,
+      color 0.15s ease-out;
   }
   .seg-item:hover {
     color: var(--color-ink-2);
@@ -406,73 +390,59 @@
   .seg-item.is-on {
     background-color: var(--color-raised);
     color: var(--color-ink);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 7%),
-      0 1px 2px rgb(0 0 0 / 40%);
   }
 
   /* 推子滑杆 */
   .range {
     appearance: none;
     width: 100%;
-    height: 4px;
-    border-radius: 2px;
+    height: 5px;
+    border-radius: 999px;
     background: linear-gradient(
       to right,
-      var(--color-accent-text) var(--p, 0%),
-      rgb(255 255 255 / 11%) var(--p, 0%)
+      var(--color-accent) var(--p, 0%),
+      rgb(244 239 230 / 12%) var(--p, 0%)
     );
     outline: none;
   }
   .range::-webkit-slider-thumb {
     appearance: none;
-    width: 12px;
-    height: 16px;
-    border-radius: 3px;
-    background-color: var(--color-accent);
-    border: 1px solid rgb(0 0 0 / 45%);
-    box-shadow: 0 1px 3px rgb(0 0 0 / 60%);
-    transition: transform 0.1s ease-out, background-color 0.12s ease-out;
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    background-color: var(--color-ink);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 50%);
+    transition: transform 0.12s ease-out, background-color 0.12s ease-out;
   }
   .range:hover::-webkit-slider-thumb {
     background-color: #fff;
-  }
-  .range:active::-webkit-slider-thumb {
     transform: scale(1.1);
   }
   .range::-moz-range-thumb {
-    width: 12px;
-    height: 16px;
-    border-radius: 3px;
-    background-color: var(--color-accent);
-    border: 1px solid rgb(0 0 0 / 45%);
-    box-shadow: 0 1px 3px rgb(0 0 0 / 60%);
-  }
-  .range:focus-visible {
-    outline: none;
-    box-shadow:
-      0 0 0 2px var(--color-surface),
-      0 0 0 4px var(--color-accent-text);
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 999px;
+    background-color: var(--color-ink);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 50%);
   }
 
   /* 浮层 */
   .toast {
-    border-radius: 7px;
+    border-radius: 999px;
     background-color: var(--color-overlay);
-    border: 1px solid var(--color-line-strong);
-    padding: 7px 13px;
-    font-size: 12px;
+    padding: 8px 16px;
+    font-size: 13px;
     font-weight: 500;
     color: var(--color-ink);
-    box-shadow: 0 10px 28px rgb(0 0 0 / 55%);
+    box-shadow: 0 10px 28px rgb(0 0 0 / 45%);
   }
   .modal-panel {
-    border-radius: 10px;
+    border-radius: 16px;
     background-color: var(--color-surface);
-    border: 1px solid var(--color-line-strong);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 5%),
-      0 24px 64px rgb(0 0 0 / 70%);
+      inset 0 1px 0 rgb(255 247 235 / 6%),
+      0 24px 64px rgb(0 0 0 / 65%);
   }
 
   .animate-rise {
@@ -483,7 +453,7 @@
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;

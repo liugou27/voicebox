@@ -12,6 +12,7 @@ const props = defineProps<{
   canModerate: boolean
   speaking: boolean
   level: number
+  modeBadge?: string
   initialVolume: number
   expanded: boolean
 }>()
@@ -24,15 +25,9 @@ let lastNonZero = props.initialVolume > 0 ? props.initialVolume : 1
 const speakingNow = computed(() => props.speaking && !props.participant.muted && !props.participant.deafened)
 const statusText = computed(() => {
   if (props.participant.deafened) return '已拒听'
-  if (props.participant.muted) return '已静音'
+  if (props.participant.muted) return '麦克风已静音'
   if (speakingNow.value) return '正在说话'
-  return '麦待机'
-})
-const statusDotClass = computed(() => {
-  if (props.participant.deafened) return 'bg-warn'
-  if (props.participant.muted) return 'bg-danger'
-  if (speakingNow.value) return 'bg-speak-text'
-  return 'bg-ink-off'
+  return '安静待机'
 })
 const meterMuted = computed(() => props.participant.muted || props.participant.deafened || volume.value === 0)
 const volumeStyle = computed(() => ({ '--p': `${(volume.value / 2) * 100}%` }) as CSSProperties)
@@ -57,104 +52,124 @@ function toggleLocalMute() {
 
 <template>
   <article
-    class="hw-panel flex flex-col justify-between gap-3 rounded-[10px] p-3.5 transition-[border-color,background-color] duration-150"
+    class="lounge-card flex flex-col justify-between gap-4 rounded-2xl p-4 transition-[background-color,box-shadow] duration-150"
     :class="
       speakingNow
-        ? 'border-speak/70 bg-speak-soft/65'
+        ? 'bg-[#1d2821] ring-1 ring-speak/60'
         : expanded
-          ? 'border-line-strong bg-raised/70'
-          : 'hover:border-white/20'
+          ? 'bg-raised/85'
+          : 'hover:bg-[#24211e]'
     "
     data-testid="card"
     :data-self="isSelf"
     :data-host="isHost"
     :data-id="participant.id"
   >
-    <div class="flex items-start gap-3">
-      <Avatar :name="participant.nick" :size="40" :speaking="speakingNow" />
+    <div class="flex items-start gap-3.5">
+      <Avatar :name="participant.nick" :size="48" :speaking="speakingNow" />
 
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex min-w-0 items-center gap-1.5">
-            <span
-              class="truncate text-[14px] font-semibold leading-tight"
-              :class="participant.muted || participant.deafened ? 'text-ink-2' : 'text-ink'"
-            >
-              {{ participant.nick }}
-            </span>
-            <Crown v-if="isHost" class="h-3.5 w-3.5 shrink-0 text-warn" aria-label="房主" />
-            <span
-              v-if="isSelf"
-              class="shrink-0 rounded border border-line-strong bg-well px-1 py-px font-mono text-[10px] leading-tight text-ink-2"
-            >
-              我
-            </span>
+      <div class="min-w-0 flex-1 pt-0.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span
+                class="truncate text-[15px] font-semibold leading-snug"
+                :class="participant.muted || participant.deafened ? 'text-ink-2' : 'text-ink'"
+              >
+                {{ participant.nick }}
+              </span>
+              <Crown v-if="isHost" class="h-3.5 w-3.5 shrink-0 text-warn" aria-label="房主" />
+              <span
+                v-if="isSelf"
+                class="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium leading-none text-accent-text"
+              >
+                我
+              </span>
+            </div>
+
+            <div class="mt-1 flex items-center gap-1.5 text-xs">
+              <MicOff v-if="participant.muted" class="h-3.5 w-3.5 shrink-0 text-danger" aria-hidden="true" />
+              <HeadphoneOff
+                v-else-if="participant.deafened"
+                class="h-3.5 w-3.5 shrink-0 text-warn"
+                aria-hidden="true"
+              />
+              <span
+                v-else
+                class="h-2 w-2 shrink-0 rounded-full transition-colors"
+                :class="speakingNow ? 'bg-speak' : 'bg-ink-off'"
+                aria-hidden="true"
+              />
+              <span
+                class="truncate"
+                :class="speakingNow ? 'text-speak-text' : participant.muted ? 'text-danger' : 'text-ink-3'"
+              >
+                {{ statusText }}
+              </span>
+            </div>
           </div>
 
-          <div v-if="!isSelf" class="flex shrink-0 items-center gap-0.5">
+          <!-- 房主房间管理区：单独位于卡片右上角，与下方个人音量调节视觉隔离 -->
+          <div v-if="!isSelf && canModerate" class="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              class="icon-btn icon-btn-sm"
-              :class="volume === 0 ? 'text-danger' : expanded ? 'bg-white/10 text-ink' : 'text-ink-3'"
-              :title="volume === 0 ? '取消本地静音' : '本地音量'"
-              :aria-label="volume === 0 ? '取消本地静音' : '本地音量'"
-              :aria-expanded="expanded"
-              @click="emit('toggle')"
+              class="icon-btn text-ink-3"
+              title="房主静音此成员"
+              aria-label="静音"
+              @click="emit('mute')"
             >
-              <VolumeX v-if="volume === 0" class="h-3.5 w-3.5" />
-              <Volume2 v-else class="h-3.5 w-3.5" />
+              <MicOff class="h-4 w-4" />
             </button>
-            <template v-if="canModerate">
-              <button
-                type="button"
-                class="icon-btn icon-btn-sm text-ink-3"
-                title="静音"
-                aria-label="静音"
-                @click="emit('mute')"
-              >
-                <MicOff class="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                class="icon-btn icon-btn-sm icon-btn-danger text-ink-3"
-                title="移出"
-                aria-label="移出"
-                @click="emit('kick')"
-              >
-                <UserX class="h-3.5 w-3.5" />
-              </button>
-            </template>
+            <button
+              type="button"
+              class="icon-btn icon-btn-danger text-ink-3"
+              title="移出房间"
+              aria-label="移出"
+              @click="emit('kick')"
+            >
+              <UserX class="h-4 w-4" />
+            </button>
           </div>
-        </div>
-
-        <div class="mt-1 flex items-center justify-between gap-2 text-xs">
-          <span
-            class="flex min-w-0 items-center gap-1.5"
-            :class="speakingNow ? 'text-speak-text' : participant.muted ? 'text-danger' : 'text-ink-3'"
-          >
-            <MicOff v-if="participant.muted" class="h-3 w-3 shrink-0" aria-hidden="true" />
-            <HeadphoneOff v-else-if="participant.deafened" class="h-3 w-3 shrink-0 text-warn" aria-hidden="true" />
-            <span v-else class="h-1.5 w-1.5 shrink-0 rounded-full" :class="statusDotClass" aria-hidden="true" />
-            <span class="truncate">{{ statusText }}</span>
-          </span>
 
           <span
-            v-if="!isSelf && volume !== 1"
-            class="shrink-0 font-mono text-[11px] tabular-nums"
-            :class="volume === 0 ? 'text-danger' : 'text-ink-3'"
+            v-else-if="isSelf && modeBadge"
+            class="shrink-0 rounded-full bg-well px-2.5 py-1 text-[11px] font-medium text-ink-2"
           >
-            {{ Math.round(volume * 100) }}%
+            {{ modeBadge }}
           </span>
         </div>
       </div>
     </div>
 
-    <!-- 通道实时电平条：每个成员都能直接看清麦克风波形与静音锁死状态 -->
-    <LevelMeter :level="level * 4.5" :speaking="speakingNow" :muted="meterMuted" :ticks="24" compact />
+    <!-- 实时声浪条 + 个人收听音量按钮（明确归属收听通道，不与房主权限混在一起） -->
+    <div class="flex items-center gap-3">
+      <LevelMeter class="flex-1" :level="level * 4.5" :speaking="speakingNow" :muted="meterMuted" compact />
+
+      <button
+        v-if="!isSelf"
+        type="button"
+        class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs tabular-nums transition-colors"
+        :class="
+          volume === 0
+            ? 'bg-danger-soft text-danger'
+            : expanded
+              ? 'bg-accent-soft text-accent-text'
+              : 'bg-well text-ink-2 hover:bg-raised hover:text-ink'
+        "
+        :title="volume === 0 ? '取消本地静音' : '调整我对 TA 的收听音量'"
+        :aria-label="volume === 0 ? '取消本地静音' : '本地音量'"
+        :aria-expanded="expanded"
+        @click="emit('toggle')"
+      >
+        <VolumeX v-if="volume === 0" class="h-3.5 w-3.5" />
+        <Volume2 v-else class="h-3.5 w-3.5" />
+        <span>{{ Math.round(volume * 100) }}%</span>
+      </button>
+    </div>
 
     <div
       v-if="!isSelf && expanded"
-      class="hw-well flex items-center gap-2.5 rounded-md px-2.5 py-2"
+      class="lounge-well flex items-center gap-2.5 rounded-xl px-3 py-2.5"
     >
       <Volume2 class="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden="true" />
       <input
@@ -168,11 +183,11 @@ function toggleLocalMute() {
         :style="volumeStyle"
         @input="onSlider"
       />
-      <span class="w-9 shrink-0 text-right font-mono text-[11px] tabular-nums text-ink-2">
+      <span class="w-10 shrink-0 text-right text-xs font-medium tabular-nums text-ink-2">
         {{ Math.round(volume * 100) }}%
       </span>
-      <button type="button" class="btn btn-ghost btn-sm h-6 px-2 text-[11px]" @click="toggleLocalMute">
-        {{ volume === 0 ? '恢复' : '静音' }}
+      <button type="button" class="btn btn-ghost btn-sm h-7 px-2.5 text-xs" @click="toggleLocalMute">
+        {{ volume === 0 ? '恢复' : '屏蔽' }}
       </button>
     </div>
   </article>
